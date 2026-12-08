@@ -1,0 +1,569 @@
+# ==============================================================================
+# Legal-RSSHUB 法规动态与红圈律所订阅源配置
+#
+# 支持三种抓取模式（source_type）：
+#   1. rsshub    : 请求临时启动的 RSSHub 容器路由（rsshub_route: "/gov/..."）
+#   2. rss       : 直连标准 RSS / Atom 订阅地址（如 WeWe-RSS、Wechat2RSS 或官方 RSS）
+#   3. html_list : 内置声明式网页列表抓取器（如中基协官网、红圈律所官网专栏，支持 PDF 正文提取）
+#
+# 所有 RSSHub 路由均已对照 DIYgod/RSSHub 主干 lib/routes/ 源码核验。
+# ==============================================================================
+
+settings:
+  timezone: Asia/Shanghai
+  # 结合 data/seen_items.json 增量去重；48 小时窗口可覆盖跨周末或延迟发布的文件
+  default_lookback_hours: 48
+  # 首次运行（状态库为空）时最多纳入的最新条目数，避免历史积压刷屏
+  first_run_max_items: 25
+  # 单条正文传给大模型的最大字符数
+  max_content_chars: 2500
+  # PDF 决定书/法规附件最多提取的页数（首页与核心违规事实/结论通常在前 6 页）
+  max_pdf_pages: 6
+  # 去重状态保留天数（自动清理 90 天前的记录以控制文件体积）
+  state_retention_days: 90
+  # 单个信息源 HTTP 超时秒数
+  request_timeout_seconds: 35
+  # 并发抓取协程数上限
+  max_concurrency: 5
+  # 单次 Gemini 请求最多分析的条目数（超出自动分批后归并综述）
+  llm_batch_size: 18
+  # README.md 索引表保留的最新日报期数
+  max_readme_entries: 30
+
+feeds:
+  # ============================================================================
+  # 一、中国证券监督管理委员会（CSRC）
+  # ============================================================================
+  - id: csrc_orders
+    name: 证监会令（部门规章）
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c101953
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: csrc_announcements
+    name: 证监会公告（规范性文件）
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c101954
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: csrc_guidelines
+    name: 证监会监管规则适用指引
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c105948
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: csrc_consultations
+    name: 证监会公开征求意见
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c101796
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: csrc_penalties
+    name: 证监会行政处罚决定
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c101971
+    priority: medium
+    enabled: true
+    max_items: 20
+
+  - id: csrc_measures
+    name: 证监会行政监管措施
+    agency: 中国证监会
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /gov/csrc/zfxxgk_zdgk/c105955
+    priority: medium
+    enabled: true
+    max_items: 20
+
+  # ============================================================================
+  # 二、国家金融监督管理总局（NFRA，原银保监会）
+  # ============================================================================
+  - id: nfra_laws
+    name: 金融监管总局政策法规
+    agency: 国家金融监督管理总局
+    category: 银行与保险监管
+    source_type: rsshub
+    rsshub_route: /gov/nfra/926
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: nfra_updates
+    name: 金融监管总局监管动态
+    agency: 国家金融监督管理总局
+    category: 银行与保险监管
+    source_type: rsshub
+    rsshub_route: /gov/nfra/915
+    priority: medium
+    enabled: true
+    max_items: 15
+
+  - id: nfra_interpretations
+    name: 金融监管总局政策解读
+    agency: 国家金融监督管理总局
+    category: 银行与保险监管
+    source_type: rsshub
+    rsshub_route: /gov/nfra/916
+    priority: medium
+    enabled: true
+    max_items: 15
+
+  - id: nfra_penalties
+    name: 金融监管总局行政处罚
+    agency: 国家金融监督管理总局
+    category: 银行与保险监管
+    source_type: rsshub
+    rsshub_route: /gov/nfra/931
+    priority: medium
+    enabled: true
+    max_items: 15
+
+  # ============================================================================
+  # 三、中国人民银行（PBOC）
+  # ============================================================================
+  - id: pbc_comm
+    name: 央行沟通交流与政策发布
+    agency: 中国人民银行
+    category: 货币与外汇政策
+    source_type: rsshub
+    rsshub_route: /gov/pbc/goutongjiaoliu
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: pbc_research
+    name: 央行政策研究
+    agency: 中国人民银行
+    category: 货币与外汇政策
+    source_type: rsshub
+    rsshub_route: /gov/pbc/zcyj
+    priority: medium
+    enabled: true
+    max_items: 10
+
+  # ============================================================================
+  # 四、中国证券投资基金业协会（AMAC）：法规、自律规则与纪律处分案例
+  # 注：RSSHub 暂未内置 AMAC 路由，此处采用原生 html_list 适配器并支持 PDF 正文抽取
+  # ============================================================================
+  - id: amac_disciplinary_orgs
+    name: 中基协纪律处分决定书（受处分机构）
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://www.amac.org.cn/zlgl/jlcf/scfjg/
+    priority: high
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(/jlcf/scfjg/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  - id: amac_disciplinary_persons
+    name: 中基协纪律处分决定书（受处分人员）
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://www.amac.org.cn/zlgl/jlcf/scfry/
+    priority: high
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(/jlcf/scfry/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  - id: amac_rules_private
+    name: 中基协自律规则（私募基金）
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_smjj/
+    priority: high
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  - id: amac_rules_public
+    name: 中基协自律规则（公募基金）
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_gmjj/
+    priority: high
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  - id: amac_rules_am
+    name: 中基协自律规则（资产管理与 ABS）
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_zcgl/
+    priority: medium
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  - id: amac_notices
+    name: 中基协通知公告
+    agency: 中国证券投资基金业协会
+    category: 基金自律与纪律处分
+    source_type: html_list
+    url: https://www.amac.org.cn/xwfb/tzgg/
+    priority: medium
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li, tr"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "(/xwfb/tzgg/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
+      fetch_detail: true
+      fetch_pdf_text: true
+
+  # ============================================================================
+  # 五、国家市场监督管理总局（SAMR）与国务院政策文件库
+  # ============================================================================
+  - id: gov_bmwj
+    name: 国务院部门文件库（含市监总局/央行/财政部等规范性文件）
+    agency: 国务院各部门
+    category: 市场监管与反垄断
+    source_type: rsshub
+    rsshub_route: /gov/zhengce/zhengceku/bmwj
+    priority: high
+    enabled: true
+    max_items: 20
+
+  - id: gov_zuixin
+    name: 国务院最新政策
+    agency: 国务院
+    category: 综合宏观政策
+    source_type: rsshub
+    rsshub_route: /gov/zhengce/zuixin
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: samr_laws_dept
+    name: 市监总局法规司留言答复
+    agency: 国家市场监督管理总局
+    category: 市场监管与反垄断
+    source_type: rsshub
+    rsshub_route: /gov/samr/xgzlyhd/全部/法规司
+    priority: medium
+    enabled: true
+    max_items: 10
+
+  - id: samr_antitrust
+    name: 市监总局反垄断留言答复
+    agency: 国家市场监督管理总局
+    category: 市场监管与反垄断
+    source_type: rsshub
+    rsshub_route: /gov/samr/xgzlyhd/市场主体垄断
+    priority: low
+    enabled: false
+    max_items: 10
+
+  # ============================================================================
+  # 六、证券期货交易所与金融基础设施
+  # ============================================================================
+  - id: bse_laws
+    name: 北交所法律法规
+    agency: 北京证券交易所
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /bse/law_list
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: bse_regulations
+    name: 北交所部门规章与业务规则
+    agency: 北京证券交易所
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /bse/regulation_list
+    priority: high
+    enabled: true
+    max_items: 15
+
+  - id: bse_consultations
+    name: 北交所公开征求意见
+    agency: 北京证券交易所
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /bse/public_opinion
+    priority: high
+    enabled: true
+    max_items: 10
+
+  - id: cffex_announcements
+    name: 中国金融期货交易所公告
+    agency: 中金所
+    category: 证券与资本市场
+    source_type: rsshub
+    rsshub_route: /cffex/announcement
+    priority: low
+    enabled: false
+    max_items: 10
+
+  - id: chinamoney_notice
+    name: 中国货币网市场公告通知
+    agency: 中国外汇交易中心
+    category: 货币与外汇政策
+    source_type: rsshub
+    rsshub_route: /chinamoney/2835
+    priority: low
+    enabled: false
+    max_items: 10
+
+  # ============================================================================
+  # 七、中国红圈律所公众号文章（红圈八大 + 汉坤）
+  #
+  # 说明：
+  #   - 微信生态本身不提供官方 RSS。本清单同时提供两种互补抓取方式：
+  #     (A) RSSHub 微信公众号搜狗路由 (/wechat/sogou/<微信号>)：零额外部署，
+  #         默认启用已核验官方微信号的律所；若海外 Runner 遇搜狗偶发限流，
+  #         可无缝替换为自建 WeWe-RSS（source_type: rss + url）或
+  #         Wechat2RSS（rsshub_route: /wechat/wechat2rss/<id>）。
+  #     (B) 律所官网「专业文章/法评」同步专栏（source_type: html_list）：
+  #         各大红圈所通常将公众号专业文章同步至官网专栏，无微信限流问题。
+  # ============================================================================
+
+  # --- (A) 红圈律所微信公众号（RSSHub /wechat/sogou 路由） ---
+  - id: wechat_kwm
+    name: 金杜研究院（微信公众号）
+    agency: 金杜律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/KWM_China
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "官方微信号 KWM_China；如遇搜狗限流可切换为 WeWe-RSS 或 Wechat2RSS"
+
+  - id: wechat_junhe
+    name: 君合法律评论（微信公众号）
+    agency: 君合律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/JUNHE_LegalUpdates
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "官方微信号 JUNHE_LegalUpdates"
+
+  - id: wechat_zhonglun
+    name: 中伦视界（微信公众号）
+    agency: 中伦律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/zhonglunlawfirm
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "官方微信号 zhonglunlawfirm"
+
+  - id: wechat_glo
+    name: 环球律师事务所（微信公众号）
+    agency: 环球律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/globallawoffice
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "官方微信号 globallawoffice"
+
+  - id: wechat_hankun
+    name: 汉坤律师事务所（微信公众号）
+    agency: 汉坤律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/hankunlaw
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "官方微信号 hankunlaw"
+
+  - id: wechat_fangda
+    name: 方达律师事务所（微信公众号）
+    agency: 方达律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/FangdaPartners
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "如微信号变更或限流，建议替换为 WeWe-RSS 或官网专栏"
+
+  - id: wechat_haiwen
+    name: 海问律师事务所（微信公众号）
+    agency: 海问律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/HaiwenPartners
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "海问观察/海问官方公众号；可替换为 WeWe-RSS 地址"
+
+  - id: wechat_jingtian
+    name: 竞天公诚律师事务所（微信公众号）
+    agency: 竞天公诚律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/JingtianGongcheng
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "可替换为 WeWe-RSS 或 Wechat2RSS 订阅地址"
+
+  - id: wechat_tongshang
+    name: 通商律师事务所（微信公众号）
+    agency: 通商律师事务所
+    category: 律所实务解读
+    source_type: rsshub
+    rsshub_route: /wechat/sogou/tongshanglaw
+    priority: medium
+    enabled: true
+    max_items: 10
+    notes: "可替换为 WeWe-RSS 或 Wechat2RSS 订阅地址"
+
+  # --- (B) 红圈律所官网同步专业文章专栏（无微信反爬限制，作为高稳定性补充源） ---
+  - id: web_zhonglun_articles
+    name: 中伦专业文章（官网同步）
+    agency: 中伦律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.zhonglun.com/research/articles
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "li, article, .article-item, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/research/articles/"
+      content_selector: "article, .article-content, .content, main"
+      fetch_detail: true
+
+  - id: web_junhe_updates
+    name: 君合法评（官网同步）
+    agency: 君合律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.junhe.com/legal-updates
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "li, article, .news-item, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/legal-updates/\\d+"
+      content_selector: "article, .content, .detail-content, main"
+      fetch_detail: true
+
+  - id: web_glo_research
+    name: 环球研究（官网同步）
+    agency: 环球律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.glo.com.cn/Research/
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "li, article, .list-item, .news-list li"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/Content/\\d{4}/"
+      content_selector: ".content, .article-content, .detail, main"
+      fetch_detail: true
+
+  - id: web_hankun_insights
+    name: 汉坤专业文章（官网同步）
+    agency: 汉坤律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.hankunlaw.com/portal/article/index/cid/8.html
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "li, article, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/portal/article/index/cid/\\d+/id/\\d+\\.html"
+      content_selector: ".article-content, .content, .detail, main"
+      fetch_detail: true
+
+  - id: web_fangda_insights
+    name: 方达洞见（官网同步）
+    agency: 方达律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.fangdalaw.com/news/insights/
+    priority: medium
+    enabled: false
+    max_items: 12
+    notes: "按需启用；如已对接 WeWe-RSS，推荐使用 source_type: rss"
+    html:
+      item_selector: "li, article, .list-item"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/content/details"
+      content_selector: ".article-content, .content, main"
+      fetch_detail: true

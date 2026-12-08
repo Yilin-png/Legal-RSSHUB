@@ -1,0 +1,167 @@
+name: Daily Legal Digest
+
+on:
+  schedule:
+    # 每天北京时间 08:30 (UTC 00:30) 自动运行
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: "回溯抓取时间窗口（小时，留空使用 config/feeds.yaml 默认值 48）"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "试运行模式（仅预览，不提交 Git、不推送 Webhook）"
+        required: false
+        default: false
+        type: boolean
+      fetch_only:
+        description: "仅测试各数据源抓取连通性（不调用 Gemini API）"
+        required: false
+        default: false
+        type: boolean
+      force_notify:
+        description: "当日无新增法规时是否仍推送心跳通知"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-legal-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package
+        run: pip install --no-cache-dir -e .
+
+      - name: Start ephemeral RSSHub container
+        env:
+          # 默认使用轻量镜像；如后续添加需要 Puppeteer/Chromium 的路由，
+          # 可在仓库 Variables 中设置 RSSHUB_IMAGE=ghcr.io/diygod/rsshub:chromium-bundled
+          RSSHUB_IMAGE: ${{ vars.RSSHUB_IMAGE || 'ghcr.io/diygod/rsshub:latest' }}
+          RSSHUB_PROXY_URI: ${{ secrets.RSSHUB_PROXY_URI }}
+        run: |
+          DOCKER_ARGS=(
+            -d
+            --name rsshub
+            -p 127.0.0.1:1200:1200
+            -e NODE_ENV=production
+            -e CACHE_TYPE=memory
+            -e REQUEST_TIMEOUT=30000
+            -e REQUEST_RETRY=3
+          )
+          if [ -n "$RSSHUB_PROXY_URI" ]; then
+            DOCKER_ARGS+=(-e "PROXY_URI=$RSSHUB_PROXY_URI")
+          fi
+
+          docker run "${DOCKER_ARGS[@]}" "$RSSHUB_IMAGE"
+
+          echo "Waiting for RSSHub container to become ready..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:1200/healthz >/dev/null 2>&1 || curl -fsS http://127.0.0.1:1200/ >/dev/null 2>&1; then
+              echo "RSSHub is ready after $((i * 2))s."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "::error::RSSHub container failed to start within 60 seconds."
+          docker logs rsshub || true
+          exit 1
+
+      - name: Run legal digest pipeline (fetch -> dedup -> Gemini -> archive)
+        id: pipeline
+        env:
+          RSSHUB_BASE_URL: http://127.0.0.1:1200
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          LEGAL_DIGEST_PROXY: ${{ secrets.LEGAL_DIGEST_PROXY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          CMD=(python -m legal_digest run --skip-notify --export-json /tmp/daily_digest.json --preview-output /tmp/daily_digest.md)
+
+          if [ -n "${{ inputs.lookback_hours }}" ]; then
+            CMD+=(--lookback-hours "${{ inputs.lookback_hours }}")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            CMD+=(--dry-run)
+          fi
+          if [ "${{ inputs.fetch_only }}" = "true" ]; then
+            CMD+=(--fetch-only)
+          fi
+          if [ "${{ inputs.force_notify }}" = "true" ]; then
+            CMD+=(--force-notify)
+          fi
+
+          "${CMD[@]}"
+
+      - name: Commit and push daily digest archive
+        if: ${{ inputs.dry_run != true && inputs.fetch_only != true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add digests/ README.md data/seen_items.json
+          if git diff --cached --quiet; then
+            echo "No repository changes to commit."
+            exit 0
+          fi
+
+          TODAY=$(TZ='Asia/Shanghai' date +%Y-%m-%d)
+          git commit -m "chore(digest): update legal daily digest for ${TODAY}"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Send Webhook notifications (after git push so digest links resolve immediately)
+        if: ${{ inputs.dry_run != true && inputs.fetch_only != true }}
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+          DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+          DINGTALK_WEBHOOK_SECRET: ${{ secrets.DINGTALK_WEBHOOK_SECRET }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+        run: |
+          if [ -f /tmp/daily_digest.json ]; then
+            python -m legal_digest notify --digest-json /tmp/daily_digest.json
+          else
+            echo "No digest payload exported; skipping notifications."
+          fi
+
+      - name: Upload preview artifact on dry-run
+        if: ${{ inputs.dry_run == true && hashFiles('/tmp/daily_digest.md') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: legal-digest-preview
+          path: /tmp/daily_digest.md
+          retention-days: 7
+
+      - name: Stop and remove ephemeral RSSHub container
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "failure" ]; then
+            echo "=== RSSHub container logs (tail 100) ==="
+            docker logs --tail 100 rsshub || true
+          fi
+          docker rm -f rsshub >/dev/null 2>&1 || true

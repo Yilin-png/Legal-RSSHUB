@@ -1,0 +1,159 @@
+"""Configuration schemas and loaders for feeds and runtime environment variables."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, Field, model_validator
+
+
+class HtmlSelectorConfig(BaseModel):
+    """Declarative CSS & regex rules for scraping static regulatory/law-firm list pages."""
+
+    item_selector: str = "li, tr, article"
+    title_selector: str = "a"
+    link_selector: str = "a"
+    date_selector: str | None = None
+    date_regex: str = r"(\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}|\b\d{2}-\d{2}\b)"
+    link_include_pattern: str | None = None
+    content_selector: str | None = None
+    fetch_detail: bool = False
+    fetch_pdf_text: bool = False
+
+
+class FeedConfig(BaseModel):
+    """Definition of a single regulatory or law-firm information feed."""
+
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    agency: str = Field(min_length=1)
+    category: str = Field(min_length=1)
+    source_type: Literal["rsshub", "rss", "html_list"] = "rsshub"
+    rsshub_route: str | None = None
+    url: str | None = None
+    priority: Literal["high", "medium", "low"] = "medium"
+    enabled: bool = True
+    max_items: int = Field(default=20, ge=1, le=100)
+    html: HtmlSelectorConfig | None = None
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def validate_source_endpoint(self) -> FeedConfig:
+        if self.source_type == "rsshub":
+            if not self.rsshub_route or not self.rsshub_route.startswith("/"):
+                raise ValueError(
+                    f"Feed '{self.id}': source_type='rsshub' requires rsshub_route starting with '/'."
+                )
+        else:
+            if not self.url or not self.url.startswith(("http://", "https://")):
+                raise ValueError(
+                    f"Feed '{self.id}': source_type='{self.source_type}' requires an http(s) url."
+                )
+        if self.source_type == "html_list" and self.html is None:
+            self.html = HtmlSelectorConfig()
+        return self
+
+    def resolve_url(self, rsshub_base_url: str) -> str:
+        """Resolve the concrete HTTP URL to fetch for this feed."""
+        if self.source_type == "rsshub":
+            assert self.rsshub_route is not None
+            return f"{rsshub_base_url.rstrip('/')}/{self.rsshub_route.lstrip('/')}"
+        assert self.url is not None
+        return self.url
+
+
+class GlobalSettings(BaseModel):
+    """Global defaults loaded from `config/feeds.yaml`."""
+
+    timezone: str = "Asia/Shanghai"
+    default_lookback_hours: int = Field(default=48, ge=1, le=720)
+    first_run_max_items: int = Field(default=25, ge=1, le=200)
+    max_content_chars: int = Field(default=2500, ge=200, le=20000)
+    max_pdf_pages: int = Field(default=6, ge=1, le=30)
+    state_retention_days: int = Field(default=90, ge=7, le=3650)
+    request_timeout_seconds: int = Field(default=35, ge=5, le=180)
+    max_concurrency: int = Field(default=5, ge=1, le=20)
+    llm_batch_size: int = Field(default=18, ge=1, le=50)
+    max_readme_entries: int = Field(default=30, ge=1, le=365)
+
+
+class FeedsDocument(BaseModel):
+    """Top-level structure of `config/feeds.yaml`."""
+
+    settings: GlobalSettings = Field(default_factory=GlobalSettings)
+    feeds: list[FeedConfig] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def ensure_unique_feed_ids(self) -> FeedsDocument:
+        seen: set[str] = set()
+        for feed in self.feeds:
+            if feed.id in seen:
+                raise ValueError(f"Duplicate feed id found in config: '{feed.id}'")
+            seen.add(feed.id)
+        return self
+
+    def enabled_feeds(self) -> list[FeedConfig]:
+        """Return only enabled feeds preserving config order."""
+        return [feed for feed in self.feeds if feed.enabled]
+
+
+class RuntimeConfig(BaseModel):
+    """Runtime credentials and endpoint settings loaded from environment variables."""
+
+    rsshub_base_url: str = "http://127.0.0.1:1200"
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-4-hydrogen"
+    github_repository: str | None = None
+    github_branch: str = "main"
+    http_proxy: str | None = None
+
+    feishu_webhook_url: str | None = None
+    feishu_webhook_secret: str | None = None
+    dingtalk_webhook_url: str | None = None
+    dingtalk_webhook_secret: str | None = None
+    wecom_webhook_url: str | None = None
+
+    @classmethod
+    def from_env(cls) -> RuntimeConfig:
+        """Construct RuntimeConfig from process environment variables."""
+
+        def _env(name: str, default: str | None = None) -> str | None:
+            raw = os.environ.get(name)
+            if raw is None or raw.strip() == "":
+                return default
+            return raw.strip()
+
+        return cls(
+            rsshub_base_url=_env("RSSHUB_BASE_URL", "http://127.0.0.1:1200")
+            or "http://127.0.0.1:1200",
+            gemini_api_key=_env("GEMINI_API_KEY"),
+            gemini_model=_env("GEMINI_MODEL", "gemini-4-hydrogen") or "gemini-4-hydrogen",
+            github_repository=_env("GITHUB_REPOSITORY"),
+            github_branch=_env("GITHUB_REF_NAME", "main") or "main",
+            http_proxy=_env("LEGAL_DIGEST_PROXY") or _env("HTTPS_PROXY"),
+            feishu_webhook_url=_env("FEISHU_WEBHOOK_URL"),
+            feishu_webhook_secret=_env("FEISHU_WEBHOOK_SECRET"),
+            dingtalk_webhook_url=_env("DINGTALK_WEBHOOK_URL"),
+            dingtalk_webhook_secret=_env("DINGTALK_WEBHOOK_SECRET"),
+            wecom_webhook_url=_env("WECOM_WEBHOOK_URL"),
+        )
+
+    def build_digest_github_url(self, digest_date: str) -> str | None:
+        """Construct a clickable GitHub link to `digests/YYYY-MM-DD.md` if repository is known."""
+        if not self.github_repository:
+            return None
+        return (
+            f"https://github.com/{self.github_repository}"
+            f"/blob/{self.github_branch}/digests/{digest_date}.md"
+        )
+
+
+def load_feeds_document(path: Path) -> FeedsDocument:
+    """Load and validate a YAML feeds configuration file."""
+    if not path.exists():
+        raise FileNotFoundError(f"Feeds configuration not found: {path}")
+    raw_data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return FeedsDocument.model_validate(raw_data)

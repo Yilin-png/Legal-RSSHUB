@@ -1,0 +1,107 @@
+# ⚖️ Legal-RSSHUB — 金融监管、中基协与红圈律所法规动态每日摘要
+
+一套基于 **RSSHub（GitHub Actions 临时容器）+ Google Gemini API + GitHub Actions + 多端 Webhook 机器人** 搭建的**零服务器成本**法规动态自动化采集与每日合规摘要系统。
+
+## 核心特性
+
+- **权威金融与市场监管全覆盖**：内置经 `DIYgod/RSSHub` 主干源码核验的中国证监会（CSRC）、国家金融监督管理总局（NFRA）、中国人民银行（PBOC）、国家市场监督管理总局（SAMR）、国务院政策文件库及北交所（BSE）等核心路由。
+- **中基协（AMAC）法规与纪律处分专项支持**：内置原生 `html_list` 网页适配器与 **PDF 决定书正文自动抽取**（`pypdf`），直接追踪中基协受处分机构/人员纪律处分决定书与私募/公募/资管自律规则。
+- **中国红圈律所公众号与官网专栏双轨采集**：覆盖金杜、君合、中伦、方达、海问、环球、竞天公诚、通商及汉坤，同时支持 RSSHub 微信路由、律所官网同步研究专栏以及无缝接入 WeWe-RSS / Wechat2RSS。
+- **Google Gemini 结构化合规研判**：基于官方 `google-genai` SDK 与 Pydantic Structured Outputs，自动剔除招聘/采购/律所纯业绩喜报等噪音，生成监管风向综述、重点关注、逐条合规影响分析与标签，并严格绑定原始 URL 防幻觉。
+- **双通道交付**：自动归档 `digests/YYYY-MM-DD.md`、幂等更新下方最新日报索引，并向已配置的**飞书 / 钉钉 / 企业微信**群机器人推送精简摘要卡片（在 Git push 完成后触发，确保直链立即可访问）。
+
+---
+
+## 📅 最新法规与合规日报
+
+<!-- DIGEST_INDEX_START -->
+| 日期 | 动态统计 | 今日监管风向速览 |
+| --- | :---: | --- |
+| _暂无归档_ | - | 配置 `GEMINI_API_KEY` 并触发一次 `Daily Legal Digest` 工作流后将自动生成索引 |
+<!-- DIGEST_INDEX_END -->
+
+> 历史完整归档目录见 [`digests/`](digests/)。
+
+---
+
+## 🚀 快速部署指南（约 5 分钟）
+
+### 1. 配置 GitHub Actions Secrets 与 Variables
+
+打开仓库 **Settings → Secrets and variables → Actions**，按需添加：
+
+#### Secrets（敏感密钥）
+
+| 名称 | 必需 | 说明 |
+| --- | :---: | --- |
+| `GEMINI_API_KEY` | ✅ | Google AI Studio API Key（在 [Google AI Studio](https://aistudio.google.com/apikey) 免费申请） |
+| `FEISHU_WEBHOOK_URL` | 可选 | 飞书群自定义机器人 Webhook 地址（配置即自动启用飞书卡片推送） |
+| `FEISHU_WEBHOOK_SECRET` | 可选 | 飞书机器人「签名校验」密钥（开启加签时填写） |
+| `DINGTALK_WEBHOOK_URL` | 可选 | 钉钉群自定义机器人 Webhook 地址（配置即自动启用钉钉推送） |
+| `DINGTALK_WEBHOOK_SECRET` | 可选 | 钉钉机器人「加签」密钥（`SEC...`，开启加签时填写） |
+| `WECOM_WEBHOOK_URL` | 可选 | 企业微信群机器人 Webhook 地址（自动执行 4096 字节安全截断） |
+| `RSSHUB_PROXY_URI` | 可选 | 注入 RSSHub 容器的出站代理（若个别 `.gov.cn` 站点偶发海外超时可配置） |
+| `LEGAL_DIGEST_PROXY` | 可选 | Python 原生抓取器（如中基协/律所官网）的出站 HTTP/HTTPS 代理 |
+
+#### Variables（可选运行参数）
+
+| 名称 | 默认值 | 说明 |
+| --- | --- | --- |
+| `GEMINI_MODEL` | `gemini-4-hydrogen` | 可按需切换为 `gemini-3.5-flash-lite`（最低成本/最快）等 Gemini 模型 |
+| `RSSHUB_IMAGE` | `ghcr.io/diygod/rsshub:latest` | 若后续添加依赖 Puppeteer 的路由，可改为 `ghcr.io/diygod/rsshub:chromium-bundled` |
+
+### 2. 手动试运行与验收
+
+1. 进入仓库 **Actions → Daily Legal Digest → Run workflow**；
+2. 建议首次勾选 **`fetch_only = true`**（验证各信息源网络连通性）或 **`dry_run = true`**（完整跑通 Gemini 摘要但暂不提交仓库与推送群聊），在运行页的 **Summary** 中预览效果；
+3. 确认无误后直接运行（`dry_run = false`），系统将自动归档日报、更新本 README 索引并推送至已配置的群机器人；
+4. 之后每天 **北京时间 08:30**（`cron: "30 0 * * *"`）自动执行。
+
+---
+
+## ⚙️ 自定义订阅源与微信公众号增强
+
+所有信息源均在 [`config/feeds.yaml`](config/feeds.yaml) 中声明，支持三种 `source_type`：
+
+1. **`rsshub`**：填写相对路由 `rsshub_route`（例如 `/gov/csrc/zfxxgk_zdgk/c101953`）。
+2. **`rss`**：填写任意标准 RSS / Atom 链接 `url`。
+3. **`html_list`**：声明网页列表 CSS 选择器与链接过滤正则，可选开启 `fetch_detail: true` 与 `fetch_pdf_text: true` 自动抓取正文及 PDF 决定书内容。
+
+### 关于红圈律所微信公众号的稳定采集建议
+
+默认配置中已同时预置了红圈律所的 **RSSHub `/wechat/sogou/<微信号>` 路由** 与 **律所官网专业文章同步专栏（`html_list`）**。由于微信搜狗在海外 IP 环境下偶发限流，若您希望获得 100% 稳定、全量覆盖的微信公众号推文，推荐部署开源的 [WeWe-RSS](https://github.com/cooderl/wewe-rss) 或使用 Wechat2RSS，并在 `config/feeds.yaml` 中将对应律所条目改为：
+
+```yaml
+- id: wechat_kwm
+  name: 金杜研究院（微信公众号）
+  agency: 金杜律师事务所
+  category: 律所实务解读
+  source_type: rss
+  url: https://your-wewe-rss.example.com/feeds/MP_WXS_xxxxxx.atom
+  priority: medium
+  enabled: true
+```
+
+---
+
+## 🛠️ 本地开发与测试
+
+```bash
+# 安装依赖（含开发测试工具）
+pip install -e ".[dev]"
+
+# 复制环境变量模板并填入 GEMINI_API_KEY
+cp .env.example .env
+
+# 校验订阅源配置
+python -m legal_digest validate-config
+
+# 运行代码检查与单元测试
+ruff check src tests
+pytest -v
+
+# 本地拉起临时 RSSHub 容器并执行 dry-run
+docker run -d --name rsshub -p 127.0.0.1:1200:1200 -e CACHE_TYPE=memory ghcr.io/diygod/rsshub:latest
+python -m legal_digest run --dry-run --lookback-hours 72
+docker rm -f rsshub
+```
