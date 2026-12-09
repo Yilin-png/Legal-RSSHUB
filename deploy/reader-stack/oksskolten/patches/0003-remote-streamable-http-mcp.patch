@@ -1,0 +1,259 @@
+diff --git a/server/chat/mcp-http.ts b/server/chat/mcp-http.ts
+new file mode 100644
+index 0000000..d3aec93
+--- /dev/null
++++ b/server/chat/mcp-http.ts
+@@ -0,0 +1,221 @@
++/**
++ * Remote stateless Streamable HTTP MCP endpoint mounted inside Oksskolten's Fastify server.
++ *
++ * Exposes the same toolset as `server/chat/mcp-server.ts` over HTTP (`POST /mcp` by default),
++ * secured by either a dedicated `MCP_AUTH_TOKEN` bearer token or Oksskolten's native
++ * `Bearer ok_...` API keys / JWT auth (`requireAuth`).
++ */
++import { timingSafeEqual } from 'node:crypto'
++import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
++import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
++import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
++import { z } from 'zod'
++import { requireAuth } from '../auth.js'
++import { logger } from '../logger.js'
++import { TOOLS, type ToolDef } from './tools.js'
++
++const log = logger.child('mcp-http')
++
++const WRITE_TOOLS = new Set([
++  'mark_as_read',
++  'mark_articles_as_read',
++  'toggle_like',
++  'toggle_bookmark',
++  'summarize_article',
++  'summarize_articles',
++  'translate_article',
++])
++
++function safeTokenEquals(provided: string, expected: string): boolean {
++  const a = Buffer.from(provided, 'utf8')
++  const b = Buffer.from(expected, 'utf8')
++  if (a.length !== b.length) return false
++  return timingSafeEqual(a, b)
++}
++
++function jsonSchemaToZod(
++  schema: ToolDef['inputSchema'],
++): Record<string, z.ZodTypeAny> {
++  const shape: Record<string, z.ZodTypeAny> = {}
++  const required = new Set(schema.required ?? [])
++
++  for (const [key, rawProp] of Object.entries(schema.properties)) {
++    const prop = rawProp as {
++      type?: string
++      description?: string
++      items?: { type?: string }
++    }
++    let zodType: z.ZodTypeAny
++    switch (prop.type) {
++      case 'number':
++        zodType = z.number()
++        break
++      case 'boolean':
++        zodType = z.boolean()
++        break
++      case 'array':
++        if (prop.items?.type === 'number') {
++          zodType = z.array(z.number())
++        } else if (prop.items?.type === 'string') {
++          zodType = z.array(z.string())
++        } else {
++          zodType = z.array(z.string())
++        }
++        break
++      case 'string':
++      default:
++        zodType = z.string()
++        break
++    }
++
++    if (prop.description) {
++      zodType = zodType.describe(prop.description)
++    }
++
++    if (!required.has(key)) {
++      zodType = zodType.optional()
++    }
++
++    shape[key] = zodType
++  }
++
++  return shape
++}
++
++async function requireMcpAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
++  if (process.env.AUTH_DISABLED === '1') {
++    request.authUser = 'local'
++    return
++  }
++
++  const staticToken = process.env.MCP_AUTH_TOKEN?.trim()
++  const authHeader = request.headers.authorization
++  if (staticToken && authHeader?.startsWith('Bearer ')) {
++    const token = authHeader.slice(7).trim()
++    if (safeTokenEquals(token, staticToken)) {
++      request.authUser = 'mcp-token'
++      return
++    }
++  }
++
++  await requireAuth(request, reply)
++}
++
++function buildMcpServer(opts: { readOnly: boolean; timeZone: string }): McpServer {
++  const server = new McpServer({ name: 'oksskolten', version: '1.0.0' })
++
++  for (const tool of TOOLS) {
++    const shape = jsonSchemaToZod(tool.inputSchema)
++    server.tool(tool.name, tool.description, shape, async (input) => {
++      if (opts.readOnly && WRITE_TOOLS.has(tool.name)) {
++        return {
++          isError: true,
++          content: [
++            {
++              type: 'text' as const,
++              text: `Permission denied: API key does not have write scope for tool '${tool.name}'.`,
++            },
++          ],
++        }
++      }
++
++      log.info({ tool: tool.name }, 'mcp-http tool start')
++      const result = await tool.execute(input as Record<string, unknown>, {
++        timeZone: opts.timeZone,
++      })
++      log.info({ tool: tool.name }, 'mcp-http tool done')
++      return { content: [{ type: 'text' as const, text: result }] }
++    })
++  }
++
++  return server
++}
++
++function applyCorsHeaders(request: FastifyRequest, reply: FastifyReply): void {
++  const allowedRaw = process.env.MCP_ALLOWED_ORIGINS?.trim()
++  if (!allowedRaw) return
++  const origin = request.headers.origin
++  if (!origin) return
++  const allowed = allowedRaw.split(',').map((o) => o.trim()).filter(Boolean)
++  if (allowed.includes('*') || allowed.includes(origin)) {
++    reply.header('Access-Control-Allow-Origin', allowed.includes('*') ? '*' : origin)
++    reply.header('Access-Control-Allow-Methods', 'POST, OPTIONS')
++    reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Mcp-Session-Id, X-Timezone')
++  }
++}
++
++export function registerMcpHttpRoutes(app: FastifyInstance): void {
++  if (process.env.MCP_HTTP_ENABLED === '0') {
++    log.info('Remote HTTP MCP endpoint disabled (MCP_HTTP_ENABLED=0)')
++    return
++  }
++
++  const rawPath = process.env.MCP_HTTP_PATH?.trim() || '/mcp'
++  const mcpPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`
++
++  app.register(async function mcpHttpRoutes(scope) {
++    scope.options(mcpPath, async (request, reply) => {
++      applyCorsHeaders(request, reply)
++      return reply.status(204).send()
++    })
++
++    scope.post(mcpPath, { preHandler: [requireMcpAuth] }, async (request, reply) => {
++      applyCorsHeaders(request, reply)
++
++      const readOnly = Boolean(
++        request.apiKeyScopes && !request.apiKeyScopes.includes('write'),
++      )
++      const headerTz = request.headers['x-timezone']
++      const timeZone =
++        (typeof headerTz === 'string' && headerTz.trim()) ||
++        process.env.MCP_TIMEZONE ||
++        process.env.TZ ||
++        'Asia/Shanghai'
++
++      const server = buildMcpServer({ readOnly, timeZone })
++      const transport = new StreamableHTTPServerTransport({
++        sessionIdGenerator: undefined,
++      })
++
++      reply.raw.on('close', () => {
++        void transport.close()
++        void server.close()
++      })
++
++      reply.hijack()
++      try {
++        await server.connect(transport)
++        await transport.handleRequest(request.raw, reply.raw, request.body)
++      } catch (err) {
++        log.error({ err }, 'mcp-http request failed')
++        if (!reply.raw.headersSent) {
++          reply.raw.writeHead(500, { 'Content-Type': 'application/json' })
++          reply.raw.end(
++            JSON.stringify({
++              jsonrpc: '2.0',
++              error: { code: -32603, message: 'Internal MCP server error' },
++              id: null,
++            }),
++          )
++        }
++      }
++    })
++
++    const methodNotAllowed = async (request: FastifyRequest, reply: FastifyReply) => {
++      applyCorsHeaders(request, reply)
++      return reply.status(405).send({
++        jsonrpc: '2.0',
++        error: {
++          code: -32000,
++          message: 'Method not allowed. Use POST for stateless Streamable HTTP MCP requests.',
++        },
++        id: null,
++      })
++    }
++
++    scope.get(mcpPath, { preHandler: [requireMcpAuth] }, methodNotAllowed)
++    scope.delete(mcpPath, { preHandler: [requireMcpAuth] }, methodNotAllowed)
++  })
++
++  log.info({ path: mcpPath }, 'Remote Streamable HTTP MCP endpoint registered')
++}
+diff --git a/server/index.ts b/server/index.ts
+index ba97ff9..2265a85 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -15,6 +15,7 @@ const log = logger
+ import { getDb } from './db/connection.js'
+ import { registerApi } from './api.js'
+ import { registerChatApi } from './chatRoutes.js'
++import { registerMcpHttpRoutes } from './chat/mcp-http.js'
+ import { authRoutes } from './authRoutes.js'
+ import { passkeyRoutes } from './passkeyRoutes.js'
+ import { oauthRoutes } from './oauthRoutes.js'
+@@ -135,6 +136,7 @@ app.register(oauthRoutes)
+ // Protected API routes
+ registerApi(app)
+ registerChatApi(app)
++registerMcpHttpRoutes(app)
+ 
+ // SPA static serving (production)
+ const distDir = path.join(projectRoot, 'dist')
+@@ -144,9 +146,9 @@ if (fs.existsSync(distDir)) {
+     wildcard: false,
+   })
+ 
+-  // SPA fallback: serve index.html for non-API routes
++  // SPA fallback: serve index.html for non-API/MCP routes
+   app.setNotFoundHandler((req, reply) => {
+-    if (req.url.startsWith('/api')) {
++    if (req.url.startsWith('/api') || req.url.startsWith('/mcp')) {
+       reply.status(404).send({ error: 'Not found' })
+     } else {
+       reply.sendFile('index.html')

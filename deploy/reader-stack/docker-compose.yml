@@ -1,0 +1,142 @@
+# ==============================================================================
+# Legal-RSSHUB Self-Hosted Reader & Remote HTTP MCP Stack
+#
+# Services:
+#   - oksskolten   : Patched AI-native RSS reader + remote Streamable HTTP MCP (/mcp)
+#   - meilisearch  : Full-text typo-tolerant search across legal & law-firm archives
+#   - rsshub       : Internal RSSHub instance for CSRC / NFRA / PBOC / SAMR / BSE / WeChat
+#   - legal-bridge : RSS 2.0 + PDF text extraction bridge for AMAC & Red Circle websites
+#   - cloudflared  : (Optional profile: tunnel) Zero-trust HTTPS exposure for UI & /mcp
+#
+# Quick start:
+#   cp .env.example .env  # fill MEILI_MASTER_KEY & MCP_AUTH_TOKEN
+#   docker compose up -d --build
+# ==============================================================================
+
+services:
+  oksskolten:
+    build:
+      context: ./oksskolten
+      dockerfile: Dockerfile
+      args:
+        OKSSKOLTEN_REF: ${OKSSKOLTEN_REF:-3d1504b7ad7b80bf411a9a0a048d5d07409d0ad6}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-Asia/Shanghai}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PORT: "3000"
+      DATA_DIR: /app/data
+      NO_SEED: "1"
+      JWT_SECRET: ${JWT_SECRET:-}
+      MEILI_URL: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
+      # Patch 1: Allow internal Docker Compose feed generators through SSRF guard
+      SSRF_ALLOWLIST_HOSTS: ${SSRF_ALLOWLIST_HOSTS:-rsshub,legal-bridge,rsshub:1200,legal-bridge:8000}
+      # Patch 2: Prefer bridge/RSSHub inline full text for AMAC PDFs, WeChat, and .gov.cn sites
+      PREFER_RSS_CONTENT_HOSTS: ${PREFER_RSS_CONTENT_HOSTS:-amac.org.cn,fg.amac.org.cn,mp.weixin.qq.com,csrc.gov.cn,nfra.gov.cn,pbc.gov.cn}
+      # Patch 3: Remote stateless Streamable HTTP MCP endpoint
+      MCP_HTTP_ENABLED: ${MCP_HTTP_ENABLED:-1}
+      MCP_HTTP_PATH: ${MCP_HTTP_PATH:-/mcp}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      MCP_TIMEZONE: ${TZ:-Asia/Shanghai}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+      CRON_SCHEDULE: ${CRON_SCHEDULE:-*/15 * * * *}
+    volumes:
+      - oksskolten_data:/app/data
+    ports:
+      - "${OKSSKOLTEN_BIND:-127.0.0.1:3000}:3000"
+    depends_on:
+      meilisearch:
+        condition: service_healthy
+      rsshub:
+        condition: service_healthy
+      legal-bridge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.13.3
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
+      MEILI_DB_PATH: /meili_data
+      MEILI_LOG_LEVEL: WARN
+    volumes:
+      - meili_data:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - internal
+
+  rsshub:
+    image: ${RSSHUB_IMAGE:-ghcr.io/diygod/rsshub:latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CACHE_TYPE: memory
+      CACHE_EXPIRE: ${RSSHUB_CACHE_EXPIRE:-1800}
+      REQUEST_TIMEOUT: ${RSSHUB_REQUEST_TIMEOUT:-30000}
+      REQUEST_RETRY: "3"
+      PROXY_URI: ${RSSHUB_PROXY_URI:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:1200/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  legal-bridge:
+    build:
+      context: ../..
+      dockerfile: deploy/reader-stack/legal-bridge/Dockerfile
+    restart: unless-stopped
+    environment:
+      FEEDS_CONFIG_PATH: /app/config/feeds.yaml
+      BRIDGE_CACHE_TTL_SECONDS: ${BRIDGE_CACHE_TTL_SECONDS:-1800}
+      BRIDGE_MAX_ENRICH_ITEMS: ${BRIDGE_MAX_ENRICH_ITEMS:-10}
+      RSSHUB_INTERNAL_URL: http://rsshub:1200
+      LEGAL_BRIDGE_INTERNAL_URL: http://legal-bridge:8000
+      LEGAL_DIGEST_PROXY: ${LEGAL_DIGEST_PROXY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ../../config/feeds.yaml:/app/config/feeds.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN when enabling the tunnel profile}
+    depends_on:
+      oksskolten:
+        condition: service_healthy
+    networks:
+      - internal
+
+volumes:
+  oksskolten_data:
+  meili_data:
+
+networks:
+  internal:
+    driver: bridge

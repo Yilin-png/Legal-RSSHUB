@@ -1,0 +1,37 @@
+diff --git a/server/fetcher/ssrf.ts b/server/fetcher/ssrf.ts
+index b03095c..0ce7374 100644
+--- a/server/fetcher/ssrf.ts
++++ b/server/fetcher/ssrf.ts
+@@ -13,11 +13,32 @@ function isPrivateIP(ip: string): boolean {
+   return false
+ }
+ 
++function getAllowlistedHosts(): Set<string> {
++  const raw = process.env.SSRF_ALLOWLIST_HOSTS || ''
++  return new Set(
++    raw
++      .split(',')
++      .map((entry) => entry.trim().toLowerCase())
++      .filter(Boolean),
++  )
++}
++
++function isAllowlistedHost(parsed: URL): boolean {
++  const allowlist = getAllowlistedHosts()
++  if (allowlist.size === 0) return false
++  const hostname = parsed.hostname.toLowerCase()
++  const hostWithPort = parsed.host.toLowerCase()
++  return allowlist.has(hostname) || allowlist.has(hostWithPort)
++}
++
+ export async function assertSafeUrl(url: string): Promise<void> {
+   const parsed = new URL(url)
+   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+     throw new Error(`Blocked URL: disallowed protocol ${parsed.protocol}`)
+   }
++  if (isAllowlistedHost(parsed)) {
++    return
++  }
+   const hostname = parsed.hostname
+   if (hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+     throw new Error(`Blocked URL: private hostname ${hostname}`)

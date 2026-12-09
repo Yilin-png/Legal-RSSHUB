@@ -1,0 +1,126 @@
+diff --git a/server/fetcher.ts b/server/fetcher.ts
+index 8f325a5..6878f6d 100644
+--- a/server/fetcher.ts
++++ b/server/fetcher.ts
+@@ -20,7 +20,7 @@ import {
+ import { Semaphore, CONCURRENCY, errorMessage } from './fetcher/util.js'
+ import { detectAndStoreSimilarArticles } from './similarity.js'
+ import { type FetchProgressEvent, emitProgress, markFeedDone } from './fetcher/progress.js'
+-import { fetchFullText, isBotBlockPage, convertHtmlToMarkdown, markdownToExcerpt, MIN_EXTRACTED_LENGTH } from './fetcher/content.js'
++import { fetchFullText, isBotBlockPage, isPdfUrl, convertHtmlToMarkdown, markdownToExcerpt, MIN_EXTRACTED_LENGTH } from './fetcher/content.js'
+ import { type FetchRssResult, type RssItem, fetchAndParseRss, RateLimitError } from './fetcher/rss.js'
+ import { computeInterval, computeEmpiricalInterval, sqliteFuture, DEFAULT_INTERVAL } from './fetcher/schedule.js'
+ import { detectLanguage } from './fetcher/ai.js'
+@@ -102,6 +102,27 @@ export interface FetchedContent {
+   title: string | null
+ }
+ 
++function shouldPreferRssContent(articleUrl: string, listingExcerpt?: string): boolean {
++  if (!listingExcerpt) return false
++  const strippedLen = listingExcerpt.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().length
++  if (strippedLen < 40) return false
++  if (isPdfUrl(articleUrl)) return true
++
++  const rawHosts = process.env.PREFER_RSS_CONTENT_HOSTS || ''
++  if (!rawHosts.trim()) return false
++  let hostname = ''
++  try {
++    hostname = new URL(articleUrl).hostname.toLowerCase()
++  } catch {
++    return false
++  }
++  return rawHosts
++    .split(',')
++    .map((h) => h.trim().toLowerCase())
++    .filter(Boolean)
++    .some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))
++}
++
+ export async function fetchArticleContent(
+   url: string,
+   options?: {
+@@ -122,17 +143,21 @@ export async function fetchArticleContent(
+   const existing = options?.existingArticle
+ 
+   // Step 1: Fetch full text (skip if retry article already has content)
+-  // For anchor-link articles (URL has # fragment), the page is shared across
+-  // multiple items, so page fetch would return irrelevant content. Use RSS
+-  // inline content (content:encoded) directly if available.
++  // For anchor-link articles (URL has # fragment), PDF documents with bridge-extracted
++  // text, or configured PREFER_RSS_CONTENT_HOSTS (e.g. WeChat / AMAC / .gov.cn),
++  // use RSS inline content (content:encoded) directly when available.
+   const isAnchorLink = url.includes('#')
++  const preferInline = (isAnchorLink && !!options?.listingExcerpt) || shouldPreferRssContent(url, options?.listingExcerpt)
+ 
+   if (existing?.full_text) {
+     fullText = existing.full_text
+     ogImage = existing.og_image
+-  } else if (isAnchorLink && options?.listingExcerpt) {
++  } else if (preferInline && options?.listingExcerpt) {
+     fullText = convertHtmlToMarkdown(options.listingExcerpt)
+     excerpt = markdownToExcerpt(fullText)
++  } else if (isPdfUrl(url)) {
++    fullText = `> 该条目为 PDF 附件文件，请直接打开原文链接阅读。\n\n[查看 PDF 原文](${url})`
++    excerpt = `PDF 附件文档：${url}`
+   } else {
+     try {
+       const result = await fetchFullText(url, { requiresJsChallenge: options?.requiresJsChallenge })
+diff --git a/server/fetcher/content.ts b/server/fetcher/content.ts
+index 8e86234..b6ae663 100644
+--- a/server/fetcher/content.ts
++++ b/server/fetcher/content.ts
+@@ -180,12 +180,27 @@ export interface FetchFullTextOptions {
+   requiresJsChallenge?: boolean
+ }
+ 
++export function isPdfUrl(articleUrl: string): boolean {
++  try {
++    return new URL(articleUrl).pathname.toLowerCase().endsWith('.pdf')
++  } catch {
++    return articleUrl.toLowerCase().split('?')[0].endsWith('.pdf')
++  }
++}
++
+ export async function fetchFullText(articleUrl: string, options?: FetchFullTextOptions): Promise<ParseHtmlResult> {
++  if (isPdfUrl(articleUrl)) {
++    throw new Error('PDF document: skip HTML extraction and prefer RSS inline content')
++  }
++
+   const cleanerConfig = options?.cleanerConfig
+   const requiresJsChallenge = options?.requiresJsChallenge ?? false
+ 
+   // Step 1: Fetch HTML (async I/O, non-blocking — stays on main thread)
+-  const { html } = await fetchHtml(articleUrl, { useFlareSolverr: requiresJsChallenge })
++  const { html, contentType } = await fetchHtml(articleUrl, { useFlareSolverr: requiresJsChallenge })
++  if (contentType.toLowerCase().includes('application/pdf')) {
++    throw new Error('PDF response: skip HTML extraction and prefer RSS inline content')
++  }
+   const extractedHtml = extractAnchoredContentHtml(html, articleUrl)
+   const cleanedHtml = stripHeavyTags(extractedHtml)
+ 
+@@ -214,6 +229,8 @@ export async function fetchFullText(articleUrl: string, options?: FetchFullTextO
+   return result
+ }
+ 
++const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/g
++
+ /**
+  * Detect garbage extraction: text that is mostly code/scripts with little natural prose.
+  * Strips markdown code fences and checks if remaining text has enough prose sentences.
+@@ -233,10 +250,14 @@ function isGarbageExtraction(text: string): boolean {
+   if (prose.length === 0) return true
+ 
+   // Count prose sentences: sequences ending with sentence-final punctuation
+-  // that contain at least a few word-like tokens
++  // that contain at least a few word-like tokens (or >= 10 CJK characters,
++  // since Chinese/Japanese/Korean prose does not separate words with spaces).
+   const sentences = prose.match(/[^.!?。！？]+[.!?。！？]/g) || []
+   const proseSentences = sentences.filter(s => {
+-    const words = s.trim().split(/\s+/)
++    const trimmed = s.trim()
++    const cjkCount = (trimmed.match(CJK_CHAR_RE) || []).length
++    if (cjkCount >= 10) return true
++    const words = trimmed.split(/\s+/)
+     return words.length >= 3
+   })
+ 

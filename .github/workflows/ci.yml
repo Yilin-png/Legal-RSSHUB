@@ -26,7 +26,7 @@ jobs:
         run: pip install --no-cache-dir -e ".[dev]"
 
       - name: Lint with ruff
-        run: ruff check src tests
+        run: ruff check src tests deploy/reader-stack/legal-bridge deploy/reader-stack/scripts
 
       - name: Validate feeds configuration
         run: python -m legal_digest validate-config --config config/feeds.yaml
