@@ -1,0 +1,7 @@
+# Add to ~/.codex/config.toml and export OKSSKOLTEN_MCP_TOKEN in your shell.
+[mcp_servers.legal_rsshub]
+url = "https://reader.example.com/mcp"
+bearer_token_env_var = "OKSSKOLTEN_MCP_TOKEN"
+
+[mcp_servers.legal_rsshub.http_headers]
+X-Timezone = "Asia/Shanghai"

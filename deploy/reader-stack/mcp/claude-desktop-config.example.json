@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "legal-rsshub": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://reader.example.com/mcp",
+        "--header",
+        "Authorization: Bearer REPLACE_WITH_MCP_AUTH_TOKEN_OR_OK_API_KEY",
+        "--header",
+        "X-Timezone: Asia/Shanghai"
+      ]
+    }
+  }
+}

@@ -105,3 +105,14 @@ docker run -d --name rsshub -p 127.0.0.1:1200:1200 -e CACHE_TYPE=memory ghcr.io/
 python -m legal_digest run --dry-run --lookback-hours 72
 docker rm -f rsshub
 ```
+
+---
+
+## 🏔️ 自托管 AI 阅读器与远程 HTTP MCP（Oksskolten Stack）
+
+除 GitHub Actions 每日定时摘要外，本项目还在 [`deploy/reader-stack/`](deploy/reader-stack/README.md) 提供了完整的自托管实时阅读与检索栈：
+
+- **Oksskolten（三项定制补丁）**：内网 SSRF 白名单（放行 `rsshub`/`legal-bridge`）、中文正文与 PDF/RSS 内联全文优化、以及远程无状态 Streamable HTTP MCP 端点（`POST /mcp`）；
+- **`legal-bridge`**：将 `config/feeds.yaml` 中的中基协官网/PDF 纪律处分决定书与红圈律所官网专栏实时桥接为标准 RSS 2.0；
+- **OPML 幂等同步脚本**：一键同步全部监管与律所订阅源到 Oksskolten，并附带 Claude Code / Cursor / Codex / Claude Desktop 远程 HTTP MCP 客户端配置模板。
+

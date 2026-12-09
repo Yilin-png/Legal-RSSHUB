@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "legal-rsshub": {
+      "url": "https://reader.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:OKSSKOLTEN_MCP_TOKEN}",
+        "X-Timezone": "Asia/Shanghai"
+      }
+    }
+  }
+}
