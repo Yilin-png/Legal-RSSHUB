@@ -1,0 +1,21 @@
+{
+  "name": "legal-rsshub-cloudflare-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers Builds deployment for Legal-RSSHUB Oksskolten Reader & Edge Streamable HTTP MCP",
+  "scripts": {
+    "build": "node deploy/cloudflare-worker/scripts/build_reader.mjs",
+    "build:force": "node deploy/cloudflare-worker/scripts/build_reader.mjs --force",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck:worker": "tsc --noEmit -p deploy/cloudflare-worker/tsconfig.json",
+    "test:worker": "tsc -p deploy/cloudflare-worker/tsconfig.test.json && node --test deploy/cloudflare-worker/tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250408.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.14.0",
+    "yaml": "^2.7.0"
+  }
+}

@@ -24,3 +24,12 @@ Thumbs.db
 # Temporary dry-run previews
 tmp/
 *.tmp.md
+
+# Node.js & Cloudflare Workers Builds
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+deploy/cloudflare-worker/dist/
+deploy/cloudflare-worker/.cache/
+

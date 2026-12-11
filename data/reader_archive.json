@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-11T00:30:00+00:00",
+  "articles": [
+    {
+      "fingerprint": "bootstrap-welcome-csrc",
+      "feed_id": "csrc_orders",
+      "feed_name": "证监会令（部门规章）",
+      "agency": "中国证监会",
+      "category": "证券与资本市场",
+      "importance": "高",
+      "title": "【初始化引导】Legal-RSSHUB 已部署至 Cloudflare Workers：每日自动抓取 37 个法规与红圈律所源",
+      "url": "https://github.com/Yilin-png/Legal-RSSHUB",
+      "published_at": "2026-12-11T00:30:00+00:00",
+      "fetched_at": "2026-12-11T00:30:00+00:00",
+      "summary": "欢迎使用部署在 Cloudflare Workers（免费版）上的 Legal-RSSHUB × Oksskolten 法规动态阅读器！当前为初始化引导条目；首次运行 GitHub Actions「Daily Legal Digest」并提交真实抓取结果后，所有引导条目将自动替换为真实法规、中基协 PDF 纪律处分决定书与红圈律所文章。\n\n**合规关注点**：在 GitHub 仓库配置 `GEMINI_API_KEY` 后，可到 Actions 页面手动触发一次 `Daily Legal Digest`（关闭 `dry_run`），Cloudflare Workers Builds 将在提交后自动重建并上线当日最新内容。\n\n**标签**：部署引导 / GitHub Actions / Cloudflare Workers",
+      "compliance_impact": "请在 GitHub Secrets 中配置 GEMINI_API_KEY 并触发首次 Daily Legal Digest；如需为远程 /mcp 端点启用鉴权，请在 Cloudflare Worker 的 Settings → Variables and Secrets 添加 MCP_AUTH_TOKEN。",
+      "tags": [
+        "部署引导",
+        "Cloudflare Workers",
+        "远程 MCP"
+      ],
+      "full_text": "**来源机构**：Legal-RSSHUB 系统引导 · **监管板块**：证券与资本市场 · **状态**：初始化引导（首次自动抓取后自动清除）\n\n## 工作原理（$0/月 全自动闭环）\n\n1. **GitHub Actions 每日定时抓取**（北京时间 08:30，`daily_digest.yml`）：临时拉起 RSSHub 容器并抓取 `config/feeds.yaml` 中已启用的 **37 个数据源**（覆盖证监会、金融监管总局、央行、中基协法规与 PDF 纪律处分决定书、市场监管总局/国务院、北交所及红圈八大+汉坤律所）。\n2. **Gemini 结构化摘要与去噪**：自动剔除招聘、招标、纯喜报噪音，生成中文核心要点、实务合规关注点与重要性评级，归档至 `digests/YYYY-MM-DD.md` 与 `data/reader_archive.json`。\n3. **Cloudflare Workers Builds 自动构建发布**：每次推送到 `main` 分支后，Cloudflare 自动构建本 Oksskolten 阅读界面与边缘远程 `POST /mcp` 接口。\n\n## 远程 HTTP MCP 接入\n\n本站点同时内置了无状态 Streamable HTTP MCP 服务端点 `POST /mcp`，可直接供 Claude Code、Cursor、Codex CLI 与 Claude Desktop 检索历史法规全文、中基协处分要点与历日日报。\n\n- 健康检查与统计：`GET /api/health`\n- 标准订阅源导出：`GET /opml`\n- MCP 端点：`POST /mcp`（支持 `search_articles`、`list_articles`、`get_article`、`get_feeds`、`list_digests`、`get_digest`）",
+      "excerpt": "欢迎使用部署在 Cloudflare Workers（免费版）上的 Legal-RSSHUB × Oksskolten 法规动态阅读器！首次运行 GitHub Actions「Daily Legal Digest」后将自动替换为真实法规动态。",
+      "is_pdf": false,
+      "is_bootstrap": true
+    },
+    {
+      "fingerprint": "bootstrap-guide-amac",
+      "feed_id": "amac_disciplinary_orgs",
+      "feed_name": "中基协纪律处分决定书（受处分机构）",
+      "agency": "中国证券投资基金业协会",
+      "category": "基金自律与纪律处分",
+      "importance": "高",
+      "title": "【初始化示例】中基协自律规则与 PDF《纪律处分决定书》自动解析说明",
+      "url": "https://www.amac.org.cn/supervision/discipline/disciplinarysanction/",
+      "published_at": "2026-12-11T00:20:00+00:00",
+      "fetched_at": "2026-12-11T00:30:00+00:00",
+      "summary": "本板块监控中基协受处分机构/人员《纪律处分决定书》、私募/公募/资管自律规则及通知公告。对于 PDF 格式的《纪律处分决定书》，流水线会自动下载并使用 pypdf 抽取完整正文后交给 Gemini 提炼受处分主体、违规事由与处分结果。\n\n**合规关注点**：私募/公募合规团队可通过本阅读器按分类筛选或直接通过远程 `/mcp` 检索特定违规类型（如未按规定备案、关联交易未披露、利益输送、风控缺失等）。\n\n**标签**：中基协 / 纪律处分 / PDF正文抽取",
+      "compliance_impact": "首次真实抓取完成后，本引导条目将自动替换为中基协最新发布的真实纪律处分决定书与自律规则。",
+      "tags": [
+        "中基协",
+        "纪律处分",
+        "PDF抽取"
+      ],
+      "full_text": "**来源机构**：中国证券投资基金业协会 · **监管板块**：基金自律与纪律处分 · **文档格式**：PDF 自动抽取支持\n\n## 已配置的中基协监控频道（6 个）\n\n- **中基协纪律处分决定书（受处分机构）**（自动抽取 PDF 全文）\n- **中基协纪律处分决定书（受处分人员）**（自动抽取 PDF 全文）\n- **中基协自律规则（私募基金）**\n- **中基协自律规则（公募基金）**\n- **中基协自律规则（资产管理与 ABS）**\n- **中基协通知公告**\n\n触发 GitHub Actions 的 `Daily Legal Digest` 后，最新处分决定书与自律规则将自动入库并推送至本站点。",
+      "excerpt": "本板块覆盖中基协受处分机构/人员 PDF《纪律处分决定书》及私募/公募/资管自律规则，支持自动 PDF 正文提取与 AI 合规提炼。",
+      "is_pdf": true,
+      "is_bootstrap": true
+    },
+    {
+      "fingerprint": "bootstrap-guide-redcircle",
+      "feed_id": "web_zhonglun_articles",
+      "feed_name": "中伦专业文章（官网同步）",
+      "agency": "中伦律师事务所",
+      "category": "律所实务解读",
+      "importance": "中",
+      "title": "【初始化示例】红圈八大 + 汉坤律所公众号与官网专业文章聚合说明",
+      "url": "https://www.zhonglun.com/research/articles",
+      "published_at": "2026-12-11T00:10:00+00:00",
+      "fetched_at": "2026-12-11T00:30:00+00:00",
+      "summary": "本板块聚合金杜、君合、中伦、方达、海问、环球、竞天公诚、通商及汉坤 9 家头部律所的微信公众号与官网专业研究专栏，并由大模型自动过滤纯获奖喜报与市场活动预告，仅保留高价值法规解读与案例评析。\n\n**合规关注点**：配合证券、银行保险与基金监管板块同步阅读，可快速掌握新规落地后的实务口径与红圈律所操作建议。\n\n**标签**：红圈律所 / 实务解读 / 去噪筛选",
+      "compliance_impact": "首次真实抓取完成后，本引导条目将自动替换为红圈律所最新发布的实务解读文章。",
+      "tags": [
+        "红圈律所",
+        "实务解读",
+        "AI去噪"
+      ],
+      "full_text": "**来源机构**：红圈八大 + 汉坤律师事务所 · **监管板块**：律所实务解读\n\n## 已接入律所源（13 个）\n\n- **微信公众号源（9 家）**：金杜研究院、君合法律评论、中伦视界、环球律师事务所、汉坤律师事务所、方达律师事务所、海问律师事务所、竞天公诚律师事务所、通商律师事务所\n- **律所官网专栏直抓（4 家）**：中伦专业文章、君合法评、环球研究、汉坤专业文章\n\n所有文章均会经过 Gemini 去噪，仅保留实质性法规解读与争议解决/合规实务文章。",
+      "excerpt": "聚合红圈八大与汉坤律所公众号及官网专业文章专栏，自动过滤纯喜报/活动预告，聚焦深度法规与合规解读。",
+      "is_pdf": false,
+      "is_bootstrap": true
+    }
+  ],
+  "digests": [
+    {
+      "digest_date": "2026-12-11",
+      "generated_at": "2026-12-11 08:30 CST",
+      "model_name": "bootstrap",
+      "executive_summary": "Legal-RSSHUB Cloudflare Workers 静态阅读器与边缘远程 /mcp 服务已完成初始化部署，等待首次 GitHub Actions「Daily Legal Digest」运行以写入真实法规日报。",
+      "key_highlights": [
+        "37 个金融监管、中基协与红圈律所数据源已完成配置",
+        "每日 GitHub Actions 抓取并推送后将自动触发 Cloudflare Workers Builds 重建发布",
+        "内置无状态 Streamable HTTP MCP 端点（POST /mcp）可供 Claude Code / Cursor / Codex 直接检索"
+      ],
+      "item_count": 3,
+      "high_count": 2,
+      "markdown": "# ⚖️ 中国金融与市场监管法规日报（初始化引导）\n\n> 当前站点处于初始化引导状态。请在 GitHub 仓库 `Settings → Secrets and variables → Actions` 配置 `GEMINI_API_KEY` 后，手动触发一次 **Daily Legal Digest** 工作流；提交完成后 Cloudflare Workers Builds 将自动重建并上线最新真实法规日报。\n\n## 今日核心看点\n\n- 37 个金融监管、中基协与红圈律所数据源已完成配置\n- 每日 GitHub Actions 抓取并推送后将自动触发 Cloudflare Workers Builds 重建发布\n- 内置无状态 Streamable HTTP MCP 端点（`POST /mcp`）可供 AI 客户端直接检索",
+      "github_digest_url": "https://github.com/Yilin-png/Legal-RSSHUB",
+      "is_bootstrap": true
+    }
+  ]
+}

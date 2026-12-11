@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - "digests/**"
       - "data/seen_items.json"
+      - "data/reader_archive.json"
   pull_request:
 
 jobs:
@@ -33,3 +34,25 @@ jobs:
 
       - name: Run unit tests
         run: pytest -v
+
+  test-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Typecheck Cloudflare Worker
+        run: npm run typecheck:worker
+
+      - name: Run Cloudflare Worker & seed builder tests
+        run: npm run test:worker
+

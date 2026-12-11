@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "legal-rsshub-reader",
+  "main": "./deploy/cloudflare-worker/src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "observability": {
+    "enabled": true
+  },
+  "build": {
+    "command": "npm run build"
+  },
+  "assets": {
+    "directory": "./deploy/cloudflare-worker/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/mcp", "/api", "/api/*", "/opml"]
+  },
+  "vars": {
+    "READER_TITLE": "Legal-RSSHUB 法规动态阅读器",
+    "MCP_HTTP_ENABLED": "1",
+    "MCP_HTTP_PATH": "/mcp"
+  }
+}

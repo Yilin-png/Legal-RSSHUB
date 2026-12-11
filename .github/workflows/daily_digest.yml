@@ -123,7 +123,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add digests/ README.md data/seen_items.json
+          git add digests/ README.md data/seen_items.json data/reader_archive.json
           if git diff --cached --quiet; then
             echo "No repository changes to commit."
             exit 0

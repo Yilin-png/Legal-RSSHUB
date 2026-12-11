@@ -16,6 +16,7 @@ from legal_digest.config import RuntimeConfig, load_feeds_document
 from legal_digest.fetcher import enrich_new_items, fetch_all_feeds
 from legal_digest.models import DailyDigest, FeedFetchResult
 from legal_digest.notifiers import build_notifiers, dispatch_notifications
+from legal_digest.reader_archive import ReaderArchiveStore
 from legal_digest.renderer import render_digest_markdown, update_readme_index
 from legal_digest.state import SeenStateStore
 from legal_digest.summarizer import GeminiSummarizer
@@ -229,6 +230,30 @@ async def run_pipeline(args: argparse.Namespace) -> int:
         update_readme_index(readme_path, digest, max_entries=settings.max_readme_entries)
         logger.info("Updated README digest index at %s", readme_path)
 
+    reader_archive_arg = args.reader_archive
+    reader_archive_path = (
+        Path(args.state_file).parent / "reader_archive.json"
+        if reader_archive_arg is None
+        else (Path(reader_archive_arg) if reader_archive_arg else None)
+    )
+    if reader_archive_path is not None:
+        archive_store = ReaderArchiveStore.load(reader_archive_path)
+        added_articles, total_articles = archive_store.merge_run(
+            digest=digest,
+            raw_items=selected_items,
+            markdown=markdown,
+            now=now,
+            retention_days=settings.state_retention_days,
+        )
+        archive_store.save()
+        logger.info(
+            "Updated reader archive at %s (+%d new, %d total articles, %d digests).",
+            reader_archive_path,
+            added_articles,
+            total_articles,
+            len(archive_store.payload.digests),
+        )
+
     if args.export_json:
         export_path = Path(args.export_json)
         export_path.parent.mkdir(parents=True, exist_ok=True)
@@ -286,6 +311,11 @@ def build_parser() -> argparse.ArgumentParser:
     run_p = subparsers.add_parser("run", help="Fetch feeds, summarize with Gemini, archive, and optionally notify.")
     run_p.add_argument("--config", default="config/feeds.yaml", help="Path to feeds YAML config")
     run_p.add_argument("--state-file", default="data/seen_items.json", help="Path to deduplication state JSON")
+    run_p.add_argument(
+        "--reader-archive",
+        default=None,
+        help="Path to rolling reader_archive.json (defaults next to --state-file; pass '' to disable)",
+    )
     run_p.add_argument("--digests-dir", default="digests", help="Directory for archival YYYY-MM-DD.md digests")
     run_p.add_argument("--readme", default="README.md", help="Path to README.md index file")
     run_p.add_argument("--rsshub-url", default=None, help="Override RSSHUB_BASE_URL")

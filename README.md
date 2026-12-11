@@ -108,11 +108,22 @@ docker rm -f rsshub
 
 ---
 
+## ☁️ Cloudflare Workers 免费全自动部署（GitHub 联动，$0/月）
+
+无需 VPS 或付费容器，可在 [Cloudflare Dashboard](https://dash.cloudflare.com/) 的 **Workers & Pages → Import a repository** 中直接绑定本 GitHub 仓库（Workers Builds）：
+
+- **零配置自动发布**：根目录已预置 [`wrangler.jsonc`](wrangler.jsonc)、[`package.json`](package.json) 与 [`.nvmrc`](.nvmrc)；每次每日 `Daily Legal Digest` 推送 `data/reader_archive.json` 到 `main` 后，Cloudflare 自动构建并发布最新版 **Oksskolten 网页阅读器**（静态资源不限流量）；
+- **内置边缘远程 HTTP MCP（`POST /mcp`）**：提供 `search_articles`、`list_articles`、`get_article`、`get_feeds`、`list_digests`、`get_digest` 六个检索工具，可直接接入 Claude Code / Cursor / Codex；
+- **标准导出与健康检查**：内置 `GET /opml` 与 `GET /api/health`。详见 [`deploy/cloudflare-worker/README.md`](deploy/cloudflare-worker/README.md)。
+
+---
+
 ## 🏔️ 自托管 AI 阅读器与远程 HTTP MCP（Oksskolten Stack）
 
-除 GitHub Actions 每日定时摘要外，本项目还在 [`deploy/reader-stack/`](deploy/reader-stack/README.md) 提供了完整的自托管实时阅读与检索栈：
+除 GitHub Actions 每日定时摘要与 Cloudflare 免费版外，本项目还在 [`deploy/reader-stack/`](deploy/reader-stack/README.md) 提供了完整的自托管实时阅读与检索栈：
 
 - **Oksskolten（三项定制补丁）**：内网 SSRF 白名单（放行 `rsshub`/`legal-bridge`）、中文正文与 PDF/RSS 内联全文优化、以及远程无状态 Streamable HTTP MCP 端点（`POST /mcp`）；
 - **`legal-bridge`**：将 `config/feeds.yaml` 中的中基协官网/PDF 纪律处分决定书与红圈律所官网专栏实时桥接为标准 RSS 2.0；
 - **OPML 幂等同步脚本**：一键同步全部监管与律所订阅源到 Oksskolten，并附带 Claude Code / Cursor / Codex / Claude Desktop 远程 HTTP MCP 客户端配置模板。
+
 
