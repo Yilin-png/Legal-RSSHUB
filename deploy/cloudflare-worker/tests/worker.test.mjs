@@ -10,16 +10,53 @@ import worker, { resetWorkerCachesForTest } from "../.cache/test-dist/index.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 
-function buildTestEnv(overrides = {}) {
+const FIXTURE_ARCHIVE = {
+  version: 1,
+  updated_at: "2026-12-11T08:30:00+00:00",
+  articles: [
+    {
+      fingerprint: "fixture-amac-001",
+      feed_id: "amac_disciplinary_orgs",
+      feed_name: "中基协纪律处分决定书（受处分机构）",
+      agency: "中国证券投资基金业协会",
+      category: "基金自律与纪律处分",
+      importance: "高",
+      title: "关于对某私募基金管理人作出纪律处分的决定",
+      url: "https://www.amac.org.cn/docs/fixture-decision-1.pdf",
+      published_at: "2026-12-11T01:00:00+00:00",
+      fetched_at: "2026-12-11T08:30:00+00:00",
+      summary: "中基协就未按规定备案私募基金产品作出公开谴责与暂停备案处分。",
+      compliance_impact: "私募管理人需严守产品备案及信息披露要求。",
+      tags: ["中基协", "纪律处分", "私募备案"],
+      full_text: "纪律处分决定书全文：经中国证券投资基金业协会查明，该管理人存在违规募集行为。",
+      excerpt: "中基协就未按规定备案私募基金产品作出纪律处分。",
+      is_pdf: true,
+      is_bootstrap: false,
+    },
+  ],
+  digests: [
+    {
+      digest_date: "2026-12-11",
+      generated_at: "2026-12-11 08:30 CST",
+      model_name: "gemini-3.8-flash",
+      executive_summary: "中基协发布私募纪律处分决定，强化私募基金备案合规要求。",
+      key_highlights: ["中基协公开谴责违规私募管理人"],
+      item_count: 1,
+      high_count: 1,
+      markdown: "# 法规与合规动态日报（2026-12-11）\n\n中基协纪律处分要点汇总。",
+      github_digest_url: "https://github.com/Yilin-png/Legal-RSSHUB/blob/main/digests/2026-12-11.md",
+      is_bootstrap: false,
+    },
+  ],
+};
+
+function buildTestEnv({ archivePayload = FIXTURE_ARCHIVE, ...overrides } = {}) {
   const feedsDoc = YAML.parse(fs.readFileSync(path.join(REPO_ROOT, "config/feeds.yaml"), "utf-8"));
-  const archivePayload = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "data/reader_archive.json"), "utf-8"),
-  );
   const generated = buildLegalReaderData({
     feedsDoc,
     archivePayload,
     diskDigests: [],
-    nowIso: "2026-12-11T00:30:00.000Z",
+    nowIso: "2026-12-11T08:30:00.000Z",
   });
 
   const archiveJson = JSON.stringify(generated.archiveBundle);
@@ -56,14 +93,16 @@ function buildTestEnv(overrides = {}) {
   return { env, generated };
 }
 
-test("seed_builder transforms real config/feeds.yaml and bootstrap archive cleanly", () => {
-  const { generated } = buildTestEnv();
+test("seed_builder transforms real config/feeds.yaml and live data/reader_archive.json cleanly", () => {
+  const liveArchive = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "data/reader_archive.json"), "utf-8"),
+  );
+  const { generated } = buildTestEnv({ archivePayload: liveArchive });
   // 1 daily digest feed + 37 enabled feeds from config/feeds.yaml
   assert.equal(generated.seedFeeds.length, 38);
   assert.equal(generated.archiveBundle.feeds.length, 38);
-  assert.ok(generated.seedArticles.length >= 4);
+  assert.ok(generated.seedArticles.length >= 1);
   assert.ok(generated.archiveBundle.digests.length >= 1);
-  assert.equal(generated.archiveBundle.is_bootstrap_only, true);
   assert.ok(generated.opmlXml.includes('<opml version="2.0">'));
   assert.ok(generated.opmlXml.includes("基金自律与纪律处分"));
   assert.ok(generated.opmlXml.includes("律所实务解读"));
@@ -80,6 +119,7 @@ test("Worker serves /api/health, /opml, and SPA fallback", async () => {
   assert.equal(health.feed_count, 38);
   assert.equal(health.mcp_enabled, true);
   assert.equal(health.mcp_auth_required, false);
+  assert.equal(health.is_bootstrap_only, false);
 
   const opmlRes = await worker.fetch(new Request("https://reader.example.com/opml"), env);
   assert.equal(opmlRes.status, 200);
@@ -182,7 +222,7 @@ test("Worker enforces Bearer MCP_AUTH_TOKEN when configured and handles MCP life
   const getJson = await getRes.json();
   const parsedArticle = JSON.parse(getJson.result.content[0].text);
   assert.equal(parsedArticle.id, hitId);
-  assert.ok(parsedArticle.full_text.includes("中基协"));
+  assert.ok(parsedArticle.full_text.includes("纪律处分决定书"));
 
   // tools/call -> get_digest
   const digestRes = await authedPost({
@@ -194,7 +234,7 @@ test("Worker enforces Bearer MCP_AUTH_TOKEN when configured and handles MCP life
   const digestJson = await digestRes.json();
   const parsedDigest = JSON.parse(digestJson.result.content[0].text);
   assert.equal(parsedDigest.digest_date, "2026-12-11");
-  assert.ok(parsedDigest.markdown.includes("法规日报"));
+  assert.ok(parsedDigest.markdown.includes("法规与合规动态日报"));
 
   // GET /mcp -> 405
   const getMcp = await worker.fetch(new Request("https://reader.example.com/mcp"), env);
