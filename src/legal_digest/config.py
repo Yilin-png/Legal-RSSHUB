@@ -100,12 +100,22 @@ class FeedsDocument(BaseModel):
         return [feed for feed in self.feeds if feed.enabled]
 
 
+DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+)
+
+
 class RuntimeConfig(BaseModel):
     """Runtime credentials and endpoint settings loaded from environment variables."""
 
     rsshub_base_url: str = "http://127.0.0.1:1200"
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-4-hydrogen"
+    gemini_fallback_models: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_GEMINI_FALLBACK_MODELS)
+    )
     github_repository: str | None = None
     github_branch: str = "main"
     http_proxy: str | None = None
@@ -126,11 +136,18 @@ class RuntimeConfig(BaseModel):
                 return default
             return raw.strip()
 
+        raw_fallbacks = _env("GEMINI_FALLBACK_MODELS")
+        if raw_fallbacks is not None:
+            fallback_models = [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
+        else:
+            fallback_models = list(DEFAULT_GEMINI_FALLBACK_MODELS)
+
         return cls(
             rsshub_base_url=_env("RSSHUB_BASE_URL", "http://127.0.0.1:1200")
             or "http://127.0.0.1:1200",
             gemini_api_key=_env("GEMINI_API_KEY"),
             gemini_model=_env("GEMINI_MODEL", "gemini-4-hydrogen") or "gemini-4-hydrogen",
+            gemini_fallback_models=fallback_models,
             github_repository=_env("GITHUB_REPOSITORY"),
             github_branch=_env("GITHUB_REF_NAME", "main") or "main",
             http_proxy=_env("LEGAL_DIGEST_PROXY") or _env("HTTPS_PROXY"),

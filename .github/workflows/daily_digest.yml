@@ -96,6 +96,7 @@ jobs:
           RSSHUB_BASE_URL: http://127.0.0.1:1200
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_FALLBACK_MODELS: ${{ vars.GEMINI_FALLBACK_MODELS }}
           LEGAL_DIGEST_PROXY: ${{ secrets.LEGAL_DIGEST_PROXY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REF_NAME: ${{ github.ref_name }}

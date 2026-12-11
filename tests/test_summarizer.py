@@ -141,3 +141,59 @@ def test_batched_summarizer_runs_map_reduce_when_exceeding_batch_size() -> None:
     # High importance item sorted first.
     assert digest.items[0].item_id == "ITEM-003"
     assert digest.items[0].importance == "高"
+
+
+def test_summarizer_falls_back_to_secondary_model_on_503() -> None:
+    attempted_models: list[str] = []
+
+    class _FakeResponse:
+        def __init__(self, parsed: BaseModel) -> None:
+            self.parsed = parsed
+
+    class _FakeModels:
+        def generate_content(self, *, model: str, contents: str, config: object) -> _FakeResponse:
+            attempted_models.append(model)
+            if model == "gemini-4-hydrogen":
+                raise RuntimeError("503 UNAVAILABLE: high demand")
+            return _FakeResponse(
+                DailyDigestSynthesis(
+                    executive_summary="备用模型成功生成法规综述。",
+                    key_highlights=["自动切换至稳定模型"],
+                    items=[
+                        AnalyzedRegulation(
+                            item_id="ITEM-001",
+                            is_relevant=True,
+                            importance="高",
+                            category="证券与资本市场",
+                            title="测试新规",
+                            summary="测试摘要。",
+                            compliance_impact="测试合规影响。",
+                            tags=["测试"],
+                        )
+                    ],
+                )
+            )
+
+    class _FakeClient:
+        models = _FakeModels()
+
+    summarizer = GeminiSummarizer(
+        api_key="fake-key",
+        model_name="gemini-4-hydrogen",
+        settings=GlobalSettings(llm_batch_size=10),
+        max_retries=1,
+        fallback_models=["gemini-3.8-flash", "gemini-3.6-flash"],
+    )
+    summarizer._client = _FakeClient()  # type: ignore[assignment]
+
+    digest = summarizer.summarize(
+        items=[_raw(1)],
+        fetch_results=[],
+        digest_date="2026-12-11",
+        now=datetime(2026, 12, 11, 0, 30, tzinfo=UTC),
+    )
+
+    assert attempted_models == ["gemini-4-hydrogen", "gemini-3.8-flash"]
+    assert digest.model_name == "gemini-3.8-flash"
+    assert len(digest.items) == 1
+

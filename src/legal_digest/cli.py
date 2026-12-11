@@ -169,6 +169,7 @@ async def run_pipeline(args: argparse.Namespace) -> int:
             api_key=runtime.gemini_api_key,
             model_name=runtime.gemini_model,
             settings=settings,
+            fallback_models=runtime.gemini_fallback_models,
         )
         digest = summarizer.summarize(
             items=selected_items,

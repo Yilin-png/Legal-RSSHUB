@@ -83,9 +83,13 @@ class GeminiSummarizer:
         model_name: str,
         settings: GlobalSettings,
         generate_fn: Callable[[str, type[BaseModel]], BaseModel] | None = None,
-        max_retries: int = 3,
+        max_retries: int = 2,
+        fallback_models: list[str] | None = None,
     ) -> None:
         self.model_name = model_name
+        self.fallback_models = [
+            m for m in (fallback_models or []) if m and m != model_name
+        ]
         self.settings = settings
         self.max_retries = max_retries
         self._generate_fn = generate_fn
@@ -93,7 +97,25 @@ class GeminiSummarizer:
         if generate_fn is None:
             if not api_key:
                 raise ValueError("GEMINI_API_KEY is required to run GeminiSummarizer.")
-            self._client = genai.Client(api_key=api_key)
+            self._client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(
+                    retry_options=types.HttpRetryOptions(
+                        attempts=2,
+                        initial_delay=1.5,
+                        max_delay=5.0,
+                    )
+                ),
+            )
+
+    def _candidate_models(self) -> list[str]:
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for name in [self.model_name, *self.fallback_models]:
+            if name and name not in seen:
+                seen.add(name)
+                ordered.append(name)
+        return ordered
 
     def _call_structured(self, prompt: str, schema_cls: type[T]) -> T:
         if self._generate_fn is not None:
@@ -104,37 +126,56 @@ class GeminiSummarizer:
 
         assert self._client is not None
         last_exc: Exception | None = None
-        for attempt in range(1, self.max_retries + 1):
-            try:
-                response = self._client.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                        response_mime_type="application/json",
-                        response_schema=schema_cls,
-                        temperature=0.2,
-                    ),
-                )
-                parsed = getattr(response, "parsed", None)
-                if isinstance(parsed, schema_cls):
-                    return parsed
-                if isinstance(parsed, dict):
-                    return schema_cls.model_validate(parsed)
-                text = getattr(response, "text", None)
-                if not text:
-                    raise ValueError("Gemini returned an empty response payload.")
-                return schema_cls.model_validate_json(text)
-            except Exception as exc:
-                last_exc = exc
+        candidates = self._candidate_models()
+        for model_idx, current_model in enumerate(candidates):
+            for attempt in range(1, self.max_retries + 1):
+                try:
+                    response = self._client.models.generate_content(
+                        model=current_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            response_mime_type="application/json",
+                            response_schema=schema_cls,
+                        ),
+                    )
+                    parsed = getattr(response, "parsed", None)
+                    result_obj: T
+                    if isinstance(parsed, schema_cls):
+                        result_obj = parsed
+                    elif isinstance(parsed, dict):
+                        result_obj = schema_cls.model_validate(parsed)
+                    else:
+                        text = getattr(response, "text", None)
+                        if not text:
+                            raise ValueError("Gemini returned an empty response payload.")
+                        result_obj = schema_cls.model_validate_json(text)
+
+                    if current_model != self.model_name:
+                        logger.info(
+                            "Gemini fallback succeeded with model %s (primary %s was unavailable).",
+                            current_model,
+                            self.model_name,
+                        )
+                        self.model_name = current_model
+                    return result_obj
+                except Exception as exc:
+                    last_exc = exc
+                    logger.warning(
+                        "Gemini API call failed on %s (attempt %d/%d): %s",
+                        current_model,
+                        attempt,
+                        self.max_retries,
+                        exc,
+                    )
+                    if attempt < self.max_retries:
+                        time.sleep(2.0 * attempt)
+            if model_idx + 1 < len(candidates):
                 logger.warning(
-                    "Gemini API call failed (attempt %d/%d): %s",
-                    attempt,
-                    self.max_retries,
-                    exc,
+                    "Failing over from Gemini model %s to %s...",
+                    current_model,
+                    candidates[model_idx + 1],
                 )
-                if attempt < self.max_retries:
-                    time.sleep(2.0 * attempt)
         assert last_exc is not None
         raise last_exc
 
