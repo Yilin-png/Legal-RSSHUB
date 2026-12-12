@@ -9,6 +9,8 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
+SourceType = Literal["rsshub", "rss", "html_list", "json_list", "sitemap"]
+
 
 class HtmlSelectorConfig(BaseModel):
     """Declarative CSS & regex rules for scraping static regulatory/law-firm list pages."""
@@ -17,11 +19,67 @@ class HtmlSelectorConfig(BaseModel):
     title_selector: str = "a"
     link_selector: str = "a"
     date_selector: str | None = None
-    date_regex: str = r"(\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}|\b\d{2}-\d{2}\b)"
+    date_regex: str = r"(\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}|\b\d{1,2}/\d{1,2}\s+\d{4}\b|\b\d{2}-\d{2}\b)"
     link_include_pattern: str | None = None
     content_selector: str | None = None
     fetch_detail: bool = False
     fetch_pdf_text: bool = False
+    headers: dict[str, str] = Field(default_factory=dict)
+    base_url: str | None = None
+    document_write_unwrap: bool = False
+
+
+HtmlListConfig = HtmlSelectorConfig
+
+
+class JsonListConfig(BaseModel):
+    """Declarative rules for scraping JSON, JSONP, or HTML-in-JSON API endpoints."""
+
+    method: Literal["GET", "POST"] = "GET"
+    params: dict[str, str | list[str]] = Field(default_factory=dict)
+    form_data: dict[str, str | list[str]] = Field(default_factory=dict)
+    headers: dict[str, str] = Field(default_factory=dict)
+    jsonp_strip: bool = False
+    items_path: str | None = None
+    title_field: str | None = None
+    link_fields: list[str] = Field(default_factory=list)
+    date_field: str | None = None
+    base_url: str | None = None
+    html_field: str | None = None
+    html: HtmlSelectorConfig | None = None
+    content_selector: str | None = None
+    fetch_detail: bool = False
+    fetch_pdf_text: bool = False
+
+    @model_validator(mode="after")
+    def validate_json_list_fields(self) -> JsonListConfig:
+        if self.html_field:
+            if self.html is None:
+                self.html = HtmlSelectorConfig()
+        else:
+            if not self.items_path:
+                raise ValueError(
+                    "JsonListConfig requires 'items_path' when 'html_field' is not set."
+                )
+            if not self.title_field:
+                raise ValueError(
+                    "JsonListConfig requires 'title_field' when 'html_field' is not set."
+                )
+            if not self.link_fields:
+                raise ValueError(
+                    "JsonListConfig requires non-empty 'link_fields' when 'html_field' is not set."
+                )
+        return self
+
+
+class SitemapConfig(BaseModel):
+    """Declarative rules for scraping XML sitemap feeds."""
+
+    link_include_pattern: str | None = None
+    title_strip_suffix: str | None = None
+    content_selector: str | None = None
+    fetch_detail: bool = True
+    headers: dict[str, str] = Field(default_factory=dict)
 
 
 class FeedConfig(BaseModel):
@@ -31,13 +89,15 @@ class FeedConfig(BaseModel):
     name: str = Field(min_length=1)
     agency: str = Field(min_length=1)
     category: str = Field(min_length=1)
-    source_type: Literal["rsshub", "rss", "html_list"] = "rsshub"
+    source_type: SourceType = "rsshub"
     rsshub_route: str | None = None
     url: str | None = None
     priority: Literal["high", "medium", "low"] = "medium"
     enabled: bool = True
     max_items: int = Field(default=20, ge=1, le=100)
     html: HtmlSelectorConfig | None = None
+    json_list: JsonListConfig | None = None
+    sitemap: SitemapConfig | None = None
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -54,6 +114,12 @@ class FeedConfig(BaseModel):
                 )
         if self.source_type == "html_list" and self.html is None:
             self.html = HtmlSelectorConfig()
+        if self.source_type == "json_list" and self.json_list is None:
+            raise ValueError(
+                f"Feed '{self.id}': source_type='json_list' requires a 'json_list' configuration block."
+            )
+        if self.source_type == "sitemap" and self.sitemap is None:
+            self.sitemap = SitemapConfig()
         return self
 
     def resolve_url(self, rsshub_base_url: str) -> str:

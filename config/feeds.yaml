@@ -1,12 +1,14 @@
 # ==============================================================================
 # Legal-RSSHUB 法规动态与红圈律所订阅源配置
 #
-# 支持三种抓取模式（source_type）：
+# 支持五种抓取模式（source_type）：
 #   1. rsshub    : 请求临时启动的 RSSHub 容器路由（rsshub_route: "/gov/..."）
-#   2. rss       : 直连标准 RSS / Atom 订阅地址（如 WeWe-RSS、Wechat2RSS 或官方 RSS）
-#   3. html_list : 内置声明式网页列表抓取器（如中基协官网、红圈律所官网专栏，支持 PDF 正文提取）
+#   2. rss       : 直连标准 RSS / Atom 订阅地址（如官方 WordPress RSS、WeWe-RSS、Wechat2RSS）
+#   3. html_list : 内置声明式网页列表抓取器（如中基协纪律处分、红圈律所官网专栏，支持 PDF 正文提取）
+#   4. json_list : 内置 JSON / JSONP / HTML-in-JSON 接口抓取器（如中基协规则库、北交所、市监总局法规司）
+#   5. sitemap   : 内置 XML Sitemap 抓取器（如方达洞见官网专栏）
 #
-# 所有 RSSHub 路由均已对照 DIYgod/RSSHub 主干 lib/routes/ 源码核验。
+# 所有 RSSHub 路由及直连接口均已实测核验。
 # ==============================================================================
 
 settings:
@@ -162,7 +164,8 @@ feeds:
 
   # ============================================================================
   # 四、中国证券投资基金业协会（AMAC）：法规、自律规则与纪律处分案例
-  # 注：RSSHub 暂未内置 AMAC 路由，此处采用原生 html_list 适配器并支持 PDF 正文抽取
+  # 注：纪律处分/通知公告采用原生 html_list（限定 .c-box ul li 避开全局导航），
+  #     fg.amac.org.cn 自律规则库采用公开 JSON 接口（json_list）直连抓取。
   # ============================================================================
   - id: amac_disciplinary_orgs
     name: 中基协纪律处分决定书（受处分机构）
@@ -174,10 +177,11 @@ feeds:
     enabled: true
     max_items: 15
     html:
-      item_selector: "li, tr"
+      item_selector: ".c-box ul li"
       title_selector: "a"
       link_selector: "a"
-      link_include_pattern: "(/jlcf/scfjg/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      date_selector: "i"
+      link_include_pattern: "/zlgl/jlcf/scfjg/\\d{6}/.*\\.(html|shtml|pdf)$"
       content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
       fetch_detail: true
       fetch_pdf_text: true
@@ -192,10 +196,11 @@ feeds:
     enabled: true
     max_items: 15
     html:
-      item_selector: "li, tr"
+      item_selector: ".c-box ul li"
       title_selector: "a"
       link_selector: "a"
-      link_include_pattern: "(/jlcf/scfry/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      date_selector: "i"
+      link_include_pattern: "/zlgl/jlcf/scfry/\\d{6}/.*\\.(html|shtml|pdf)$"
       content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
       fetch_detail: true
       fetch_pdf_text: true
@@ -204,17 +209,24 @@ feeds:
     name: 中基协自律规则（私募基金）
     agency: 中国证券投资基金业协会
     category: 基金自律与纪律处分
-    source_type: html_list
-    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_smjj/
+    source_type: json_list
+    url: https://fg.amac.org.cn/portal/ESSearch/wcmPolicy/getPolicyDataByProgram_v2
     priority: high
     enabled: true
     max_items: 15
-    html:
-      item_selector: "li, tr, .list-item"
-      title_selector: "a"
-      link_selector: "a"
-      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
-      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+    json_list:
+      method: GET
+      params:
+        chnlId: "3901"
+        pageNo: "1"
+        pageSize: "15"
+      items_path: "data.data.policyRulesVos"
+      title_field: "docTitle"
+      link_fields:
+        - "docPubUrl"
+      date_field: "lawPromTime"
+      base_url: "https://fg.amac.org.cn/"
+      content_selector: ".TRS_Editor, .content, .detail-content, .article-content"
       fetch_detail: true
       fetch_pdf_text: true
 
@@ -222,17 +234,24 @@ feeds:
     name: 中基协自律规则（公募基金）
     agency: 中国证券投资基金业协会
     category: 基金自律与纪律处分
-    source_type: html_list
-    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_gmjj/
+    source_type: json_list
+    url: https://fg.amac.org.cn/portal/ESSearch/wcmPolicy/getPolicyDataByProgram_v2
     priority: high
     enabled: true
     max_items: 15
-    html:
-      item_selector: "li, tr, .list-item"
-      title_selector: "a"
-      link_selector: "a"
-      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
-      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+    json_list:
+      method: GET
+      params:
+        chnlId: "3894"
+        pageNo: "1"
+        pageSize: "15"
+      items_path: "data.data.policyRulesVos"
+      title_field: "docTitle"
+      link_fields:
+        - "docPubUrl"
+      date_field: "lawPromTime"
+      base_url: "https://fg.amac.org.cn/"
+      content_selector: ".TRS_Editor, .content, .detail-content, .article-content"
       fetch_detail: true
       fetch_pdf_text: true
 
@@ -240,17 +259,24 @@ feeds:
     name: 中基协自律规则（资产管理与 ABS）
     agency: 中国证券投资基金业协会
     category: 基金自律与纪律处分
-    source_type: html_list
-    url: https://fg.amac.org.cn/governmentrules_3854/zcgz_zlgz/zlgz_zcgl/
+    source_type: json_list
+    url: https://fg.amac.org.cn/portal/ESSearch/wcmPolicy/getPolicyDataByProgram_v2
     priority: medium
     enabled: true
     max_items: 15
-    html:
-      item_selector: "li, tr, .list-item"
-      title_selector: "a"
-      link_selector: "a"
-      link_include_pattern: "(t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
-      content_selector: ".TRS_Editor, .detail-content, .article-content, .content"
+    json_list:
+      method: GET
+      params:
+        chnlId: "3906"
+        pageNo: "1"
+        pageSize: "15"
+      items_path: "data.data.policyRulesVos"
+      title_field: "docTitle"
+      link_fields:
+        - "docPubUrl"
+      date_field: "lawPromTime"
+      base_url: "https://fg.amac.org.cn/"
+      content_selector: ".TRS_Editor, .content, .detail-content, .article-content"
       fetch_detail: true
       fetch_pdf_text: true
 
@@ -264,10 +290,11 @@ feeds:
     enabled: true
     max_items: 15
     html:
-      item_selector: "li, tr"
+      item_selector: ".c-box ul li"
       title_selector: "a"
       link_selector: "a"
-      link_include_pattern: "(/xwfb/tzgg/.*\\.(html|shtml|pdf)$|t\\d{8}_\\d+\\.html|P\\d{10,}\\.pdf)"
+      date_selector: "i"
+      link_include_pattern: "/xwfb/tzgg/\\d{6}/.*\\.(html|shtml|pdf)$"
       content_selector: ".TRS_Editor, .ld-content, .detail-content, .article-content, .content"
       fetch_detail: true
       fetch_pdf_text: true
@@ -296,24 +323,54 @@ feeds:
     max_items: 15
 
   - id: samr_laws_dept
-    name: 市监总局法规司留言答复
+    name: 市监总局法规司法规文件
     agency: 国家市场监督管理总局
     category: 市场监管与反垄断
-    source_type: rsshub
-    rsshub_route: /gov/samr/xgzlyhd/全部/法规司
+    source_type: json_list
+    url: https://www.samr.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit
     priority: medium
     enabled: true
-    max_items: 10
+    max_items: 15
+    json_list:
+      method: GET
+      params:
+        parseType: "bulidstatic"
+        webId: "29e9522dc89d4e088a953d8cede72f4c"
+        tplSetId: "5c30fb89ae5e48b9aefe3cdf49853830"
+        pageType: "column"
+        tagId: "内容区域"
+        editType: "null"
+        pageId: "8395bc4a17d04d118c93e9904b258182"
+      headers:
+        Referer: "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/index.html"
+      html_field: "data.html"
+      base_url: "https://www.samr.gov.cn/"
+      html:
+        item_selector: "li, tr"
+        title_selector: "a"
+        link_selector: "a"
+        link_include_pattern: "/zw/zfxxgk/fdzdgknr/fgs/art/\\d{4}/art_.*\\.html"
+        content_selector: ".Three_xilan_07, .TRS_Editor, .content"
+        fetch_detail: true
+      content_selector: ".Three_xilan_07, .TRS_Editor, .content"
+      fetch_detail: true
 
   - id: samr_antitrust
-    name: 市监总局反垄断留言答复
+    name: 市监总局反垄断执法二司通知公告
     agency: 国家市场监督管理总局
     category: 市场监管与反垄断
-    source_type: rsshub
-    rsshub_route: /gov/samr/xgzlyhd/市场主体垄断
-    priority: low
-    enabled: false
-    max_items: 10
+    source_type: html_list
+    url: https://www.samr.gov.cn/fldes/tzgg/index.html
+    priority: medium
+    enabled: true
+    max_items: 15
+    html:
+      item_selector: "li.gts_contentLeftList01"
+      title_selector: "a"
+      link_selector: "a"
+      link_include_pattern: "/fldes/tzgg/.*/art/\\d{4}/art_.*\\.html"
+      content_selector: ".Three_xilan_07, .TRS_Editor"
+      fetch_detail: true
 
   # ============================================================================
   # 六、证券期货交易所与金融基础设施
@@ -322,21 +379,57 @@ feeds:
     name: 北交所法律法规
     agency: 北京证券交易所
     category: 证券与资本市场
-    source_type: rsshub
-    rsshub_route: /bse/law_list
+    source_type: json_list
+    url: https://www.bse.cn/info/listse.do
     priority: high
     enabled: true
     max_items: 15
+    json_list:
+      method: POST
+      form_data:
+        page: "0"
+        pageSize: "15"
+        "needFields[]": ["infoId", "title", "linkUrl", "htmlUrl", "publishDate", "fileUrl"]
+        "nodeIds[]": ["3217"]
+      jsonp_strip: true
+      items_path: "0.data.content"
+      title_field: "title"
+      link_fields:
+        - "fileUrl"
+        - "linkUrl"
+        - "htmlUrl"
+      date_field: "publishDate"
+      base_url: "https://www.bse.cn"
+      fetch_detail: true
+      fetch_pdf_text: true
 
   - id: bse_regulations
     name: 北交所部门规章与业务规则
     agency: 北京证券交易所
     category: 证券与资本市场
-    source_type: rsshub
-    rsshub_route: /bse/regulation_list
+    source_type: json_list
+    url: https://www.bse.cn/info/listse.do
     priority: high
     enabled: true
     max_items: 15
+    json_list:
+      method: POST
+      form_data:
+        page: "0"
+        pageSize: "15"
+        "needFields[]": ["infoId", "title", "linkUrl", "htmlUrl", "publishDate", "fileUrl"]
+        "nodeIds[]": ["3220"]
+      jsonp_strip: true
+      items_path: "0.data.content"
+      title_field: "title"
+      link_fields:
+        - "fileUrl"
+        - "linkUrl"
+        - "htmlUrl"
+      date_field: "publishDate"
+      base_url: "https://www.bse.cn"
+      fetch_detail: true
+      fetch_pdf_text: true
 
   - id: bse_consultations
     name: 北交所公开征求意见
@@ -369,19 +462,18 @@ feeds:
     max_items: 10
 
   # ============================================================================
-  # 七、中国红圈律所公众号文章（红圈八大 + 汉坤）
+  # 七、中国红圈律所专业文章（红圈八大 + 汉坤）
   #
   # 说明：
-  #   - 微信生态本身不提供官方 RSS。本清单同时提供两种互补抓取方式：
-  #     (A) RSSHub 微信公众号搜狗路由 (/wechat/sogou/<微信号>)：零额外部署，
-  #         默认启用已核验官方微信号的律所；若海外 Runner 遇搜狗偶发限流，
-  #         可无缝替换为自建 WeWe-RSS（source_type: rss + url）或
-  #         Wechat2RSS（rsshub_route: /wechat/wechat2rss/<id>）。
-  #     (B) 律所官网「专业文章/法评」同步专栏（source_type: html_list）：
-  #         各大红圈所通常将公众号专业文章同步至官网专栏，无微信限流问题。
+  #   - (A) 微信公众号搜狗路由 (/wechat/sogou/*) 在 CI/云主机 IP 上会触发搜狗
+  #         TCaptcha 人机验证导致 HTTP 503，故默认禁用（enabled: false）。
+  #         如需启用微信端源，请自建 WeWe-RSS（改为 source_type: rss + url）或
+  #         对接 Wechat2RSS（rsshub_route: /wechat/wechat2rss/<id>）。
+  #   - (B) 默认启用已实测可用的 8 家红圈律所官网同步专栏（原生 RSS / html_list /
+  #         sitemap），零反爬摩擦且与公众号专业文章同步更新。
   # ============================================================================
 
-  # --- (A) 红圈律所微信公众号（RSSHub /wechat/sogou 路由） ---
+  # --- (A) 红圈律所微信公众号（默认禁用：CI/云端 IP 触发搜狗 TCaptcha，按需改配 WeWe-RSS/Wechat2RSS） ---
   - id: wechat_kwm
     name: 金杜研究院（微信公众号）
     agency: 金杜律师事务所
@@ -389,9 +481,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/KWM_China
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "官方微信号 KWM_China；如遇搜狗限流可切换为 WeWe-RSS 或 Wechat2RSS"
+    notes: "默认禁用：CI/云主机 IP 访问 /wechat/sogou 触发搜狗 TCaptcha 503。已由 web_kwm_insights 官方 RSS 覆盖；如需微信端可改为 WeWe-RSS (source_type: rss) 或 Wechat2RSS (/wechat/wechat2rss/<id>)。"
 
   - id: wechat_junhe
     name: 君合法律评论（微信公众号）
@@ -400,9 +492,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/JUNHE_LegalUpdates
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "官方微信号 JUNHE_LegalUpdates"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_junhe_updates 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_zhonglun
     name: 中伦视界（微信公众号）
@@ -411,9 +503,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/zhonglunlawfirm
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "官方微信号 zhonglunlawfirm"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_zhonglun_articles 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_glo
     name: 环球律师事务所（微信公众号）
@@ -422,9 +514,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/globallawoffice
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "官方微信号 globallawoffice"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_glo_research 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_hankun
     name: 汉坤律师事务所（微信公众号）
@@ -433,9 +525,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/hankunlaw
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "官方微信号 hankunlaw"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_hankun_insights 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_fangda
     name: 方达律师事务所（微信公众号）
@@ -444,9 +536,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/FangdaPartners
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "如微信号变更或限流，建议替换为 WeWe-RSS 或官网专栏"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_fangda_insights 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_haiwen
     name: 海问律师事务所（微信公众号）
@@ -455,9 +547,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/HaiwenPartners
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "海问观察/海问官方公众号；可替换为 WeWe-RSS 地址"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_haiwen_articles 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
   - id: wechat_jingtian
     name: 竞天公诚律师事务所（微信公众号）
@@ -466,9 +558,9 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/JingtianGongcheng
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "可替换为 WeWe-RSS 或 Wechat2RSS 订阅地址"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503，且官网为混淆 SPA。如需抓取请改配自建 WeWe-RSS (source_type: rss) 或 Wechat2RSS (/wechat/wechat2rss/<id>)。"
 
   - id: wechat_tongshang
     name: 通商律师事务所（微信公众号）
@@ -477,27 +569,20 @@ feeds:
     source_type: rsshub
     rsshub_route: /wechat/sogou/tongshanglaw
     priority: medium
-    enabled: true
+    enabled: false
     max_items: 10
-    notes: "可替换为 WeWe-RSS 或 Wechat2RSS 订阅地址"
+    notes: "默认禁用：CI/云主机 IP 触发搜狗 TCaptcha 503。已由 web_tongshang_research 覆盖；如需微信端可改配 WeWe-RSS 或 Wechat2RSS。"
 
-  # --- (B) 红圈律所官网同步专业文章专栏（无微信反爬限制，作为高稳定性补充源） ---
-  - id: web_zhonglun_articles
-    name: 中伦专业文章（官网同步）
-    agency: 中伦律师事务所
+  # --- (B) 红圈律所官网同步专业文章专栏（零认证高稳定性默认源，覆盖 8 家红圈所） ---
+  - id: web_kwm_insights
+    name: 金杜研究院（官方 RSS）
+    agency: 金杜律师事务所
     category: 律所实务解读
-    source_type: html_list
-    url: https://www.zhonglun.com/research/articles
+    source_type: rss
+    url: https://www.chinalawinsight.com/feed/
     priority: medium
     enabled: true
-    max_items: 12
-    html:
-      item_selector: "li, article, .article-item, .list-item"
-      title_selector: "a"
-      link_selector: "a"
-      link_include_pattern: "/research/articles/"
-      content_selector: "article, .article-content, .content, main"
-      fetch_detail: true
+    max_items: 10
 
   - id: web_junhe_updates
     name: 君合法评（官网同步）
@@ -509,11 +594,30 @@ feeds:
     enabled: true
     max_items: 12
     html:
-      item_selector: "li, article, .news-item, .list-item"
-      title_selector: "a"
-      link_selector: "a"
+      item_selector: "ul.news.list > li.news.item"
+      title_selector: "h1.news.detail"
+      link_selector: "a.content-wrap"
+      date_selector: "p.date"
       link_include_pattern: "/legal-updates/\\d+"
-      content_selector: "article, .content, .detail-content, main"
+      content_selector: ".d-content, .detail-content"
+      fetch_detail: true
+
+  - id: web_zhonglun_articles
+    name: 中伦专业文章（官网同步）
+    agency: 中伦律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.zhonglun.com/research/articles
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "dl.fixed, ul.fixed > li.wow.fadeInUp"
+      title_selector: "h3 a"
+      link_selector: "h3 a"
+      date_selector: "span.fnt_16"
+      link_include_pattern: "/research/articles/\\d+\\.html"
+      content_selector: ".edit_con_original"
       fetch_detail: true
 
   - id: web_glo_research
@@ -521,16 +625,17 @@ feeds:
     agency: 环球律师事务所
     category: 律所实务解读
     source_type: html_list
-    url: https://www.glo.com.cn/Research/
+    url: https://www.glo.com.cn/insights/prespectives/
     priority: medium
     enabled: true
     max_items: 12
     html:
-      item_selector: "li, article, .list-item, .news-list li"
-      title_selector: "a"
-      link_selector: "a"
+      item_selector: "ul.news_listul > li.li"
+      title_selector: ".newstit"
+      link_selector: "a.news_lista"
+      date_selector: ".newstime"
       link_include_pattern: "/Content/\\d{4}/"
-      content_selector: ".content, .article-content, .detail, main"
+      content_selector: ".editor_con"
       fetch_detail: true
 
   - id: web_hankun_insights
@@ -538,32 +643,70 @@ feeds:
     agency: 汉坤律师事务所
     category: 律所实务解读
     source_type: html_list
-    url: https://www.hankunlaw.com/portal/article/index/cid/8.html
+    url: https://www.hankunlaw.com/portal/list/index/id/8.html
     priority: medium
     enabled: true
     max_items: 12
     html:
-      item_selector: "li, article, .list-item"
-      title_selector: "a"
+      item_selector: "div.list.mt30 > a.item"
+      title_selector: ".t"
       link_selector: "a"
-      link_include_pattern: "/portal/article/index/cid/\\d+/id/\\d+\\.html"
-      content_selector: ".article-content, .content, .detail, main"
+      date_selector: ".date"
+      link_include_pattern: "/portal/article/index/cid/8/id/\\d+\\.html"
+      content_selector: ".artContent"
+      fetch_detail: true
+
+  - id: web_haiwen_articles
+    name: 海问观察（官网同步）
+    agency: 海问律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: http://www.haiwen-law.com/35/
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "div.cont ul > li"
+      title_selector: ".tit"
+      link_selector: "a"
+      date_selector: ".date"
+      link_include_pattern: "/35/\\d+"
+      content_selector: ".text1"
+      fetch_detail: true
+
+  - id: web_tongshang_research
+    name: 通商研究（官网同步）
+    agency: 通商律师事务所
+    category: 律所实务解读
+    source_type: html_list
+    url: https://www.tongshang.com/TemResolve/?TemPresolveId=32&classid=30&ObjI=0&publicvar=1&charset=UTF-8
+    priority: medium
+    enabled: true
+    max_items: 12
+    html:
+      item_selector: "ul.cf > li"
+      title_selector: ".txt"
+      link_selector: "a"
+      date_selector: "dt i"
+      link_include_pattern: "/Content/\\d{4}/"
+      content_selector: ".lm_newsCont_part2 .box"
+      base_url: "https://www.tongshang.com/"
+      document_write_unwrap: true
+      headers:
+        Referer: "https://www.tongshang.com/article/research/"
       fetch_detail: true
 
   - id: web_fangda_insights
     name: 方达洞见（官网同步）
     agency: 方达律师事务所
     category: 律所实务解读
-    source_type: html_list
-    url: https://www.fangdalaw.com/news/insights/
+    source_type: sitemap
+    url: https://www.fangdalaw.com/sitemap.xml
     priority: medium
-    enabled: false
-    max_items: 12
-    notes: "按需启用；如已对接 WeWe-RSS，推荐使用 source_type: rss"
-    html:
-      item_selector: "li, article, .list-item"
-      title_selector: "a"
-      link_selector: "a"
-      link_include_pattern: "/content/details"
-      content_selector: ".article-content, .content, main"
+    enabled: true
+    max_items: 8
+    sitemap:
+      link_include_pattern: "/content/details32_\\d+\\.html"
+      title_strip_suffix: "_文章_洞察_方达律师事务所"
+      content_selector: ".edit_con_original"
       fetch_detail: true

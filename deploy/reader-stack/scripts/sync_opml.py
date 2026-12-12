@@ -79,9 +79,9 @@ def build_opml(
                 # Oksskolten deduplicates feeds by `htmlUrl` (defaulting to xmlUrl origin if absent).
                 # Keeping `htmlUrl` equal to each unique route URL prevents false duplicate collisions.
                 html_url = xml_url
-            elif feed.source_type == "html_list":
+            elif feed.source_type in {"html_list", "json_list", "sitemap"}:
                 xml_url = f"{bridge_root}/feeds/{feed.id}.xml"
-                html_url = feed.url or xml_url
+                html_url = xml_url if feed.source_type == "json_list" else (feed.url or xml_url)
             else:
                 assert feed.url is not None
                 xml_url = feed.url

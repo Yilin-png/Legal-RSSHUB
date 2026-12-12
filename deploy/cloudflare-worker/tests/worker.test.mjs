@@ -98,9 +98,9 @@ test("seed_builder transforms real config/feeds.yaml and live data/reader_archiv
     fs.readFileSync(path.join(REPO_ROOT, "data/reader_archive.json"), "utf-8"),
   );
   const { generated } = buildTestEnv({ archivePayload: liveArchive });
-  // 1 daily digest feed + 37 enabled feeds from config/feeds.yaml
-  assert.equal(generated.seedFeeds.length, 38);
-  assert.equal(generated.archiveBundle.feeds.length, 38);
+  // 1 daily digest feed + 33 enabled feeds from config/feeds.yaml
+  assert.equal(generated.seedFeeds.length, 34);
+  assert.equal(generated.archiveBundle.feeds.length, 34);
   assert.ok(generated.seedArticles.length >= 1);
   assert.ok(generated.archiveBundle.digests.length >= 1);
   assert.ok(generated.opmlXml.includes('<opml version="2.0">'));
@@ -116,7 +116,7 @@ test("Worker serves /api/health, /opml, and SPA fallback", async () => {
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.feed_count, 38);
+  assert.equal(health.feed_count, 34);
   assert.equal(health.mcp_enabled, true);
   assert.equal(health.mcp_auth_required, false);
   assert.equal(health.is_bootstrap_only, false);

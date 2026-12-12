@@ -33,8 +33,11 @@ IMPORTANCE_RANK: dict[str, int] = {"高": 0, "中": 1, "低": 2}
 PRIORITY_RANK: dict[str, int] = {"high": 0, "medium": 1, "low": 2}
 
 
+SourceType = Literal["rsshub", "rss", "html_list", "json_list", "sitemap"]
+
+
 class RawItem(BaseModel):
-    """Normalized item fetched from RSSHub, direct RSS, or HTML list pages."""
+    """Normalized item fetched from RSSHub, direct RSS, HTML lists, JSON APIs, or XML sitemaps."""
 
     item_id: str = ""
     fingerprint: str
@@ -48,7 +51,7 @@ class RawItem(BaseModel):
     published_at: datetime | None = None
     content: str = ""
     is_pdf: bool = False
-    source_type: Literal["rsshub", "rss", "html_list"] = "rsshub"
+    source_type: SourceType = "rsshub"
 
 
 class FeedFetchResult(BaseModel):

@@ -37,6 +37,7 @@ logging.basicConfig(
 )
 
 RSS_CONTENT_NS = "http://purl.org/rss/1.0/modules/content/"
+BRIDGED_SOURCE_TYPES = frozenset({"html_list", "json_list", "sitemap"})
 
 
 @dataclass
@@ -125,7 +126,7 @@ def render_opml_from_feeds(
     bridge_base_url: str,
     include_disabled: bool = False,
 ) -> str:
-    """Generate OPML 2.0 XML mapping `rsshub`, `html_list`, and `rss` feeds for Oksskolten."""
+    """Generate OPML 2.0 XML mapping `rsshub`, `html_list`, `json_list`, `sitemap`, and `rss` feeds."""
     feeds = doc.feeds if include_disabled else doc.enabled_feeds()
     grouped: dict[str, list[FeedConfig]] = {}
     for feed in feeds:
@@ -154,9 +155,10 @@ def render_opml_from_feeds(
                 # Oksskolten deduplicates OPML imports by `htmlUrl` (falling back to xmlUrl origin).
                 # Using `xml_url` guarantees every RSSHub route is unique and idempotent on re-import.
                 html_url = xml_url
-            elif feed.source_type == "html_list":
+            elif feed.source_type in BRIDGED_SOURCE_TYPES:
                 xml_url = f"{bridge_root}/feeds/{feed.id}.xml"
-                html_url = feed.url or xml_url
+                # JSON API feeds may share a single endpoint URL across channels (differing by params/form_data).
+                html_url = xml_url if feed.source_type == "json_list" else (feed.url or xml_url)
             else:
                 assert feed.url is not None
                 xml_url = feed.url
@@ -246,7 +248,7 @@ class LegalBridgeService:
                     now=now_utc,
                 )
                 items = result.items[: self.max_enrich_items]
-                if items and feed.source_type == "html_list":
+                if items and feed.source_type in BRIDGED_SOURCE_TYPES:
                     items = await enrich_new_items(
                         items=items,
                         feeds_by_id={feed.id: feed},
@@ -268,7 +270,7 @@ class LegalBridgeService:
                         now=now_utc,
                     )
                     items = result.items[: self.max_enrich_items]
-                    if items and feed.source_type == "html_list":
+                    if items and feed.source_type in BRIDGED_SOURCE_TYPES:
                         items = await enrich_new_items(
                             items=items,
                             feeds_by_id={feed.id: feed},
@@ -314,12 +316,12 @@ def create_app(service: LegalBridgeService | None = None) -> Starlette:
 
     async def healthz(_request: Request) -> JSONResponse:
         doc = service.load_document()
-        html_feeds = [f for f in doc.enabled_feeds() if f.source_type == "html_list"]
+        bridged_feeds = [f for f in doc.enabled_feeds() if f.source_type in BRIDGED_SOURCE_TYPES]
         return JSONResponse(
             {
                 "status": "ok",
                 "total_enabled_feeds": len(doc.enabled_feeds()),
-                "bridged_html_feeds": len(html_feeds),
+                "bridged_html_feeds": len(bridged_feeds),
                 "cache_ttl_seconds": service.cache_ttl_seconds,
             }
         )

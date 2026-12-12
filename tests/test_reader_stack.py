@@ -126,12 +126,12 @@ async def test_legal_bridge_serves_rss_pdf_content_etag_and_opml() -> None:
     bridge_mod = _load_module("legal_bridge_app", STACK_DIR / "legal-bridge" / "app.py")
 
     amac_html = """<!doctype html>
-    <html><body><ul>
+    <html><body><div class="c-box"><ul>
       <li>
         <a href="./202612/P02026120400001.pdf">纪律处分决定书（测试私募基金有限公司）</a>
-        <span>2026-12-04</span>
+        <i>2026-12-04</i>
       </li>
-    </ul></body></html>
+    </ul></div></body></html>
     """
     pdf_bytes = _build_minimal_pdf_bytes("AMAC Sanction: Public Censure for Unfiled Private Fund")
 
