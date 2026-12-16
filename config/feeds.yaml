@@ -17,10 +17,22 @@ settings:
   default_lookback_hours: 48
   # 首次运行（状态库为空）时最多纳入的最新条目数，避免历史积压刷屏
   first_run_max_items: 25
-  # 单条正文传给大模型的最大字符数
+  # 单条正文传给大模型的最大字符数（用于控制 Gemini 摘要输入成本）
   max_content_chars: 2500
-  # PDF 决定书/法规附件最多提取的页数（首页与核心违规事实/结论通常在前 6 页）
-  max_pdf_pages: 6
+  # 阅读器归档保留的单篇完整正文上限字符数（与大模型摘要截断解耦）
+  archive_max_content_chars: 30000
+  # 阅读器归档滚动保留的最大文章总数（全量抓取 33 源并控制静态资源包体）
+  archive_max_articles: 600
+  # 是否将全部 33 个订阅源抓到的条目都写入阅读器归档（而非仅限当日 AI 摘要条目）
+  archive_all_fetched: true
+  # 单次运行最多补抓全文的历史未归档条目数（防止首次回填耗时过长）
+  max_archive_enrich_per_run: 120
+  # PDF 决定书/法规附件最多提取的页数
+  max_pdf_pages: 20
+  # 对扫描版图片 PDF（如中基协纪律处分决定书）启用 Gemini 多模态 OCR 识别全文
+  enable_scanned_pdf_ocr: true
+  # 单次运行最多调用 Gemini OCR 的扫描版 PDF 数量上限
+  max_ocr_pdfs_per_run: 15
   # 去重状态保留天数（自动清理 90 天前的记录以控制文件体积）
   state_retention_days: 90
   # 单个信息源 HTTP 超时秒数

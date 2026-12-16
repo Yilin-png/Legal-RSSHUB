@@ -14,12 +14,12 @@ from zoneinfo import ZoneInfo
 
 from legal_digest.config import RuntimeConfig, load_feeds_document
 from legal_digest.fetcher import enrich_new_items, fetch_all_feeds
-from legal_digest.models import DailyDigest, FeedFetchResult
+from legal_digest.models import DailyDigest, FeedFetchResult, RawItem
 from legal_digest.notifiers import build_notifiers, dispatch_notifications
 from legal_digest.reader_archive import ReaderArchiveStore
 from legal_digest.renderer import render_digest_markdown, update_readme_index
 from legal_digest.state import SeenStateStore
-from legal_digest.summarizer import GeminiSummarizer
+from legal_digest.summarizer import GeminiPdfOcr, GeminiSummarizer
 
 logger = logging.getLogger("legal_digest")
 
@@ -142,25 +142,95 @@ async def run_pipeline(args: argparse.Namespace) -> int:
         )
         return 1
 
+    reader_archive_arg = args.reader_archive
+    reader_archive_path = (
+        Path(args.state_file).parent / "reader_archive.json"
+        if reader_archive_arg is None
+        else (Path(reader_archive_arg) if reader_archive_arg else None)
+    )
+    archive_store = (
+        ReaderArchiveStore.load(reader_archive_path)
+        if reader_archive_path is not None and not args.dry_run
+        else None
+    )
+
+    pdf_ocr_fn = None
+    if settings.enable_scanned_pdf_ocr and runtime.gemini_api_key and settings.max_ocr_pdfs_per_run > 0:
+        ocr_models = [*runtime.gemini_fallback_models, runtime.gemini_model]
+        pdf_ocr_fn = GeminiPdfOcr(api_key=runtime.gemini_api_key, models=ocr_models).extract_text
+
+    async def _enrich_archive_backfill(
+        already_enriched: list[RawItem],
+    ) -> list[RawItem]:
+        if not settings.archive_all_fetched or archive_store is None:
+            return []
+        enriched_by_fp = {item.fingerprint: item for item in already_enriched}
+        backfill_candidates = [
+            item
+            for item in all_fetched
+            if item.fingerprint not in enriched_by_fp and archive_store.needs_enrichment(item)
+        ]
+        # Prioritize newest items first when capping per-run backfill enrichment.
+        backfill_candidates.sort(
+            key=lambda x: x.published_at.timestamp() if x.published_at else 0.0,
+            reverse=True,
+        )
+        to_enrich = backfill_candidates[: settings.max_archive_enrich_per_run]
+        if to_enrich:
+            logger.info(
+                "Enriching %d/%d unarchived full-feed items for reader archive.",
+                len(to_enrich),
+                len(backfill_candidates),
+            )
+            backfill_enriched = await enrich_new_items(
+                items=to_enrich,
+                feeds_by_id=feeds_by_id,
+                settings=settings,
+                http_proxy=runtime.http_proxy,
+                pdf_ocr_fn=pdf_ocr_fn,
+            )
+            for item in backfill_enriched:
+                enriched_by_fp[item.fingerprint] = item
+        return [enriched_by_fp.get(item.fingerprint, item) for item in all_fetched]
+
     if not selected_items and not args.force_notify:
         logger.info("No new items found and --force-notify is off; nothing to summarize or push.")
         if not args.dry_run and to_mark_seen:
             state_store.mark_seen(to_mark_seen, now=now)
             state_store.prune(now=now, retention_days=settings.state_retention_days)
             state_store.save(now=now)
+        if archive_store is not None and settings.archive_all_fetched and all_fetched:
+            all_enriched = await _enrich_archive_backfill([])
+            added_articles, total_articles = archive_store.merge_run(
+                digest=None,
+                raw_items=[],
+                markdown="",
+                now=now,
+                max_articles=settings.archive_max_articles,
+                retention_days=settings.state_retention_days,
+                all_raw_items=all_enriched,
+                max_content_chars=settings.archive_max_content_chars,
+            )
+            archive_store.save()
+            logger.info(
+                "Updated reader archive with full-feed items (+%d new, %d total).",
+                added_articles,
+                total_articles,
+            )
         _write_github_step_summary(
             f"## ⚖️ 法规日报（{digest_date}）\n\n"
             f"今日监控 {ok_feeds}/{len(fetch_results)} 个信息源正常运行，暂无新增法规或律所文章更新。\n"
         )
         return 0
 
-    # Enrich only newly selected HTML/PDF items (e.g. AMAC PDF disciplinary decisions, Red Circle articles).
+    # Enrich newly selected items first (HTML detail, text PDF, and Gemini OCR for scanned PDFs).
     if selected_items:
         selected_items = await enrich_new_items(
             items=selected_items,
             feeds_by_id=feeds_by_id,
             settings=settings,
             http_proxy=runtime.http_proxy,
+            pdf_ocr_fn=pdf_ocr_fn,
         )
 
     github_url = runtime.build_digest_github_url(digest_date)
@@ -219,6 +289,24 @@ async def run_pipeline(args: argparse.Namespace) -> int:
             "All %d new items were filtered out as non-relevant noise; skipping digest archive & webhook push.",
             digest.total_new_items,
         )
+        if archive_store is not None and settings.archive_all_fetched and all_fetched:
+            all_enriched = await _enrich_archive_backfill(selected_items)
+            added_articles, total_articles = archive_store.merge_run(
+                digest=None,
+                raw_items=selected_items,
+                markdown="",
+                now=now,
+                max_articles=settings.archive_max_articles,
+                retention_days=settings.state_retention_days,
+                all_raw_items=all_enriched,
+                max_content_chars=settings.archive_max_content_chars,
+            )
+            archive_store.save()
+            logger.info(
+                "Updated reader archive with full-feed items (+%d new, %d total).",
+                added_articles,
+                total_articles,
+            )
         return 0
 
     digest_path = Path(args.digests_dir) / f"{digest_date}.md"
@@ -231,20 +319,17 @@ async def run_pipeline(args: argparse.Namespace) -> int:
         update_readme_index(readme_path, digest, max_entries=settings.max_readme_entries)
         logger.info("Updated README digest index at %s", readme_path)
 
-    reader_archive_arg = args.reader_archive
-    reader_archive_path = (
-        Path(args.state_file).parent / "reader_archive.json"
-        if reader_archive_arg is None
-        else (Path(reader_archive_arg) if reader_archive_arg else None)
-    )
-    if reader_archive_path is not None:
-        archive_store = ReaderArchiveStore.load(reader_archive_path)
+    if archive_store is not None:
+        all_enriched = await _enrich_archive_backfill(selected_items)
         added_articles, total_articles = archive_store.merge_run(
             digest=digest,
             raw_items=selected_items,
             markdown=markdown,
             now=now,
+            max_articles=settings.archive_max_articles,
             retention_days=settings.state_retention_days,
+            all_raw_items=all_enriched if settings.archive_all_fetched else None,
+            max_content_chars=settings.archive_max_content_chars,
         )
         archive_store.save()
         logger.info(

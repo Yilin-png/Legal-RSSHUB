@@ -51,7 +51,11 @@ SYSTEM_INSTRUCTION = """\
 """
 
 
-def _build_items_prompt_payload(items: list[RawItem], tz: ZoneInfo) -> str:
+def _build_items_prompt_payload(
+    items: list[RawItem],
+    tz: ZoneInfo,
+    max_content_chars: int = 2500,
+) -> str:
     records = []
     for item in items:
         pub_str = (
@@ -59,6 +63,9 @@ def _build_items_prompt_payload(items: list[RawItem], tz: ZoneInfo) -> str:
             if item.published_at
             else "未知日期"
         )
+        raw_text = (item.content or "").strip()
+        if len(raw_text) > max_content_chars:
+            raw_text = raw_text[:max_content_chars].rstrip() + "..."
         records.append(
             {
                 "item_id": item.item_id,
@@ -68,7 +75,7 @@ def _build_items_prompt_payload(items: list[RawItem], tz: ZoneInfo) -> str:
                 "published_date": pub_str,
                 "is_pdf": item.is_pdf,
                 "title": item.title,
-                "content": item.content or "(仅有标题，未抓取到正文)",
+                "content": raw_text or "(仅有标题，未抓取到正文)",
             }
         )
     return json.dumps(records, ensure_ascii=False, indent=2)
@@ -215,7 +222,11 @@ class GeminiSummarizer:
             raw_by_id[item_id] = numbered
 
         if len(indexed_items) <= self.settings.llm_batch_size:
-            payload = _build_items_prompt_payload(indexed_items, tz=tz)
+            payload = _build_items_prompt_payload(
+                indexed_items,
+                tz=tz,
+                max_content_chars=self.settings.max_content_chars,
+            )
             prompt = (
                 f"今天是 {digest_date}。以下是最新采集到的 {len(indexed_items)} 条法规、纪律处分与律所文章原始数据。\n"
                 "请逐条完成合规相关性判断、重要性评级、分类、摘要与合规影响分析，并生成今日监管风向综述与必读要点：\n\n"
@@ -230,7 +241,11 @@ class GeminiSummarizer:
             batch_size = self.settings.llm_batch_size
             for start in range(0, len(indexed_items), batch_size):
                 chunk = indexed_items[start : start + batch_size]
-                payload = _build_items_prompt_payload(chunk, tz=tz)
+                payload = _build_items_prompt_payload(
+                    chunk,
+                    tz=tz,
+                    max_content_chars=self.settings.max_content_chars,
+                )
                 chunk_prompt = (
                     f"今天是 {digest_date}。以下是本批次采集到的 {len(chunk)} 条原始数据，"
                     "请逐条完成合规相关性判断、重要性评级、分类、摘要与合规影响分析：\n\n"
@@ -318,3 +333,76 @@ class GeminiSummarizer:
             fetch_results=fetch_results,
             github_digest_url=github_digest_url,
         )
+
+
+PDF_OCR_PROMPT = (
+    "请准确识别并完整转录这份中文监管文件/纪律处分决定书 PDF 的全部正文文字。"
+    "要求：1) 严格忠于原文，保留标题、文号、当事人、违规事实、处理依据、处分决定、落款机构与日期；"
+    "2) 按自然段落合理换行，去除页眉页脚与无意义噪点；"
+    "3) 直接输出转录正文，不要添加任何额外说明或编造内容。"
+)
+
+
+class GeminiPdfOcr:
+    """Multimodal PDF OCR extractor backed by Google Gemini with model failover."""
+
+    def __init__(
+        self,
+        api_key: str,
+        models: list[str],
+        *,
+        max_retries: int = 2,
+    ) -> None:
+        self.models = [m for m in dict.fromkeys(models) if m]
+        if not self.models:
+            raise ValueError("At least one Gemini model is required for PDF OCR.")
+        self.max_retries = max_retries
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(
+                    attempts=2,
+                    initial_delay=1.5,
+                    max_delay=5.0,
+                )
+            ),
+        )
+
+    def extract_text(
+        self,
+        pdf_bytes: bytes,
+        *,
+        title: str = "",
+        max_chars: int = 30000,
+    ) -> str:
+        """Transcribe scanned PDF bytes into clean Chinese text using Gemini."""
+        if not pdf_bytes:
+            return ""
+        pdf_part = types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf")
+        prompt = f"文档标题：{title}\n\n{PDF_OCR_PROMPT}" if title else PDF_OCR_PROMPT
+
+        for model_name in self.models:
+            for attempt in range(1, self.max_retries + 1):
+                try:
+                    response = self._client.models.generate_content(
+                        model=model_name,
+                        contents=[pdf_part, prompt],
+                    )
+                    text = (getattr(response, "text", None) or "").strip()
+                    if text:
+                        if len(text) > max_chars:
+                            text = text[:max_chars].rstrip() + "..."
+                        return text
+                except Exception as exc:
+                    logger.warning(
+                        "Gemini PDF OCR failed on %s for '%s' (attempt %d/%d): %s",
+                        model_name,
+                        title or "pdf",
+                        attempt,
+                        self.max_retries,
+                        exc,
+                    )
+                    if attempt < self.max_retries:
+                        time.sleep(1.5 * attempt)
+        return ""
+

@@ -178,3 +178,87 @@ def test_reader_archive_resolves_raw_item_by_link_when_item_id_unset(tmp_path: P
     assert article.fingerprint == "fp-zhonglun-57044"
     assert "挪用基金财产" in article.full_text
 
+
+def test_reader_archive_merges_full_feed_raw_items_and_upgrades_missing_body(tmp_path: Path) -> None:
+    archive_file = tmp_path / "reader_archive.json"
+    now = datetime(2026, 12, 16, 0, 30, tzinfo=UTC)
+
+    # Pre-seed an existing AI-summarized article that had a scanned PDF placeholder
+    store = ReaderArchiveStore.load(archive_file)
+    store.payload.articles.append(
+        ArchivedArticle(
+            fingerprint="fp-amac-scan",
+            feed_id="amac_disciplinary_orgs",
+            feed_name="中基协纪律处分决定书（受处分机构）",
+            agency="中国证券投资基金业协会",
+            category="基金自律与纪律处分",
+            importance="高",
+            title="纪律处分决定书（某机构）",
+            url="https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612110001.pdf",
+            published_at="2026-12-11T00:00:00+00:00",
+            fetched_at="2026-12-12T00:00:00+00:00",
+            summary="已有 AI 摘要",
+            compliance_impact="已有合规关注点",
+            tags=["纪律处分"],
+            full_text=(
+                "## 核心要点（AI 摘要）\n\n已有 AI 摘要\n\n"
+                "## 原文正文\n\n（扫描版 PDF 原文，暂无可提取文本，请点击原文链接查阅）\n\n"
+                "[查看官方原文](https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612110001.pdf)"
+            ),
+            is_pdf=True,
+            is_bootstrap=False,
+        )
+    )
+
+    upgraded_raw = RawItem(
+        fingerprint="fp-amac-scan",
+        feed_id="amac_disciplinary_orgs",
+        feed_name="中基协纪律处分决定书（受处分机构）",
+        agency="中国证券投资基金业协会",
+        feed_category="基金自律与纪律处分",
+        title="纪律处分决定书（某机构）",
+        link="https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612110001.pdf",
+        published_at=datetime(2026, 12, 11, 0, 0, tzinfo=UTC),
+        content="OCR 识别正文：决定撤销某机构私募基金管理人登记。",
+        is_pdf=True,
+        source_type="html_list",
+    )
+    unselected_raw = RawItem(
+        fingerprint="fp-kwm-1",
+        feed_id="web_kwm_insights",
+        feed_name="金杜研究院（官方 RSS）",
+        agency="金杜律师事务所",
+        feed_category="律所实务解读",
+        title="欧盟供应链合规实务指南",
+        link="https://www.chinalawinsight.com/2026/11/flr-guide/",
+        published_at=datetime(2026, 11, 20, 0, 0, tzinfo=UTC),
+        content="完整正文内容：欧盟强迫劳动条例合规指南全文。",
+        source_type="rss",
+    )
+
+    assert store.needs_enrichment(upgraded_raw) is True
+    assert store.needs_enrichment(unselected_raw) is True
+
+    added, total = store.merge_run(
+        digest=None,
+        raw_items=[],
+        markdown="",
+        now=now,
+        all_raw_items=[upgraded_raw, unselected_raw],
+    )
+
+    assert added == 1
+    assert total == 2
+    by_fp = {a.fingerprint: a for a in store.payload.articles}
+    # Existing AI summary/tags preserved while placeholder upgraded with OCR text
+    assert by_fp["fp-amac-scan"].summary == "已有 AI 摘要"
+    assert by_fp["fp-amac-scan"].tags == ["纪律处分"]
+    assert "OCR 识别正文" in by_fp["fp-amac-scan"].full_text
+    assert store.needs_enrichment(upgraded_raw) is False
+    # Unselected raw feed item archived with exact feed_id and full text
+    assert by_fp["fp-kwm-1"].feed_id == "web_kwm_insights"
+    assert "## 原文正文" in by_fp["fp-kwm-1"].full_text
+    assert "欧盟强迫劳动条例合规指南全文" in by_fp["fp-kwm-1"].full_text
+    assert store.needs_enrichment(unselected_raw) is False
+
+

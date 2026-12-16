@@ -138,7 +138,13 @@ class GlobalSettings(BaseModel):
     default_lookback_hours: int = Field(default=48, ge=1, le=720)
     first_run_max_items: int = Field(default=25, ge=1, le=200)
     max_content_chars: int = Field(default=2500, ge=200, le=20000)
-    max_pdf_pages: int = Field(default=6, ge=1, le=30)
+    archive_max_content_chars: int = Field(default=30000, ge=2500, le=200000)
+    archive_max_articles: int = Field(default=600, ge=50, le=5000)
+    archive_all_fetched: bool = True
+    max_archive_enrich_per_run: int = Field(default=120, ge=0, le=1000)
+    max_pdf_pages: int = Field(default=20, ge=1, le=100)
+    enable_scanned_pdf_ocr: bool = True
+    max_ocr_pdfs_per_run: int = Field(default=15, ge=0, le=100)
     state_retention_days: int = Field(default=90, ge=7, le=3650)
     request_timeout_seconds: int = Field(default=35, ge=5, le=180)
     max_concurrency: int = Field(default=5, ge=1, le=20)

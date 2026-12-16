@@ -197,3 +197,15 @@ def test_summarizer_falls_back_to_secondary_model_on_503() -> None:
     assert digest.model_name == "gemini-3.8-flash"
     assert len(digest.items) == 1
 
+
+def test_prompt_payload_truncates_full_text_to_max_content_chars() -> None:
+    from zoneinfo import ZoneInfo
+
+    from legal_digest.summarizer import _build_items_prompt_payload
+
+    long_item = _raw(1).model_copy(update={"item_id": "ITEM-001", "content": "甲" * 10000})
+    payload = _build_items_prompt_payload([long_item], tz=ZoneInfo("Asia/Shanghai"), max_content_chars=500)
+    assert "甲" * 500 in payload
+    assert "甲" * 600 not in payload
+
+

@@ -10,6 +10,7 @@ import logging
 import re
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -298,7 +299,7 @@ def parse_rss_items(
         if not raw_content:
             raw_content = str(entry.get("summary", "") or entry.get("description", ""))
 
-        content = clean_html_to_text(raw_content, max_chars=settings.max_content_chars)
+        content = clean_html_to_text(raw_content, max_chars=settings.archive_max_content_chars)
         guid = str(entry.get("id") or entry.get("guid") or "").strip() or None
         pub_dt = _parse_feedparser_date(entry, tz=tz, now=now)
 
@@ -803,6 +804,9 @@ def _resolve_enrichment_options(
             scfg.title_strip_suffix,
             True,
         )
+    if feed.source_type in {"rss", "rsshub"}:
+        # Enrich RSS/RSSHub items only if they are direct PDFs or have a short stub (< 200 chars).
+        return (True, True, None, {}, None, False)
     return None
 
 
@@ -812,11 +816,33 @@ async def enrich_new_items(
     settings: GlobalSettings,
     http_proxy: str | None = None,
     client: httpx.AsyncClient | None = None,
+    pdf_ocr_fn: Callable[[bytes, str, int], str] | None = None,
+    max_ocr_pdfs: int | None = None,
 ) -> list[RawItem]:
-    """Fetch detail HTML or PDF body text ONLY for newly selected items requiring enrichment."""
+    """Fetch detail HTML, text PDFs, or OCR scanned PDFs for items requiring full-text enrichment."""
     semaphore = asyncio.Semaphore(settings.max_concurrency)
+    ocr_semaphore = asyncio.Semaphore(2)
+    ocr_budget = settings.max_ocr_pdfs_per_run if max_ocr_pdfs is None else max_ocr_pdfs
+    ocr_used = 0
+    ocr_lock = asyncio.Lock()
     tz = ZoneInfo(settings.timezone)
     now_utc = datetime.now(tz=UTC)
+    full_text_limit = max(settings.archive_max_content_chars, settings.max_content_chars)
+
+    async def _try_ocr_pdf(pdf_bytes: bytes, title: str) -> str:
+        nonlocal ocr_used
+        if pdf_ocr_fn is None or not settings.enable_scanned_pdf_ocr or ocr_budget <= 0:
+            return ""
+        async with ocr_lock:
+            if ocr_used >= ocr_budget:
+                return ""
+            ocr_used += 1
+        async with ocr_semaphore:
+            try:
+                return await asyncio.to_thread(pdf_ocr_fn, pdf_bytes, title, full_text_limit)
+            except Exception as exc:
+                logger.warning("Scanned PDF OCR failed for '%s': %s", title, exc)
+                return ""
 
     async def _enrich_one(active_client: httpx.AsyncClient, item: RawItem) -> RawItem:
         feed = feeds_by_id.get(item.feed_id)
@@ -855,10 +881,18 @@ async def enrich_new_items(
                         extracted = extract_pdf_text(
                             resp.content,
                             max_pages=settings.max_pdf_pages,
-                            max_chars=settings.max_content_chars,
+                            max_chars=full_text_limit,
                         )
                         if extracted:
                             return item.model_copy(update={"content": extracted})
+                        ocr_text = await _try_ocr_pdf(resp.content, item.title)
+                        if ocr_text:
+                            logger.info(
+                                "Extracted %d chars via Gemini PDF OCR for '%s'",
+                                len(ocr_text),
+                                item.title,
+                            )
+                            return item.model_copy(update={"content": ocr_text})
                         return item.model_copy(update={"content": SCANNED_PDF_FALLBACK_TEXT})
                 else:
                     soup = BeautifulSoup(resp.text, "html.parser")
@@ -880,12 +914,14 @@ async def enrich_new_items(
                     if content_selector:
                         node = soup.select_one(content_selector)
                     if node is None:
-                        node = soup.select_one("article, .TRS_Editor, .content, main") or soup.body
+                        node = soup.select_one(
+                            "article, .TRS_Editor, .detail-content, .article-content, .content, main"
+                        ) or soup.body
                     extracted = clean_html_to_text(
                         str(node) if node else resp.text,
-                        max_chars=settings.max_content_chars,
+                        max_chars=full_text_limit,
                     )
-                    if extracted:
+                    if extracted and len(extracted) > len(item.content):
                         updates["content"] = extracted
 
                     if updates:

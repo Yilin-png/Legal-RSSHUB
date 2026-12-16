@@ -29,6 +29,7 @@ from legal_digest.fetcher import (
     parse_rss_items,
     parse_sitemap_items,
 )
+from legal_digest.models import RawItem
 
 SAMPLE_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -717,3 +718,110 @@ async def test_fetch_all_feeds_fault_isolation_and_enrichment() -> None:
             )
             assert "Unregistered Private Fund" in enriched[0].content
             assert "公开谴责" in enriched[1].content
+
+
+async def test_enrich_new_items_invokes_pdf_ocr_on_scanned_pdf_and_respects_budget() -> None:
+    amac_feed = FeedConfig(
+        id="amac_disciplinary_orgs",
+        name="中基协纪律处分",
+        agency="中国证券投资基金业协会",
+        category="基金自律与纪律处分",
+        source_type="html_list",
+        url="https://www.amac.org.cn/zlgl/jlcf/scfjg/",
+        html=HtmlSelectorConfig(
+            item_selector=".c-box ul li",
+            fetch_pdf_text=True,
+        ),
+    )
+    scanned_pdf = _build_minimal_pdf_bytes("")
+    items = [
+        RawItem(
+            fingerprint="fp-scan-1",
+            feed_id="amac_disciplinary_orgs",
+            feed_name="中基协纪律处分",
+            agency="中国证券投资基金业协会",
+            feed_category="基金自律与纪律处分",
+            title="纪律处分决定书（机构一）",
+            link="https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612160001.pdf",
+            is_pdf=True,
+            source_type="html_list",
+        ),
+        RawItem(
+            fingerprint="fp-scan-2",
+            feed_id="amac_disciplinary_orgs",
+            feed_name="中基协纪律处分",
+            agency="中国证券投资基金业协会",
+            feed_category="基金自律与纪律处分",
+            title="纪律处分决定书（机构二）",
+            link="https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612160002.pdf",
+            is_pdf=True,
+            source_type="html_list",
+        ),
+    ]
+    ocr_calls: list[str] = []
+
+    def _fake_ocr(pdf_bytes: bytes, title: str, max_chars: int) -> str:
+        assert pdf_bytes == scanned_pdf
+        ocr_calls.append(title)
+        return f"中基协字〔2026〕999号：{title} 存在未按规定备案私募基金等违规行为，决定撤销管理人登记。"[:max_chars]
+
+    with respx.mock:
+        respx.get("https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612160001.pdf").mock(
+            return_value=httpx.Response(200, content=scanned_pdf)
+        )
+        respx.get("https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P0202612160002.pdf").mock(
+            return_value=httpx.Response(200, content=scanned_pdf)
+        )
+        async with httpx.AsyncClient() as client:
+            enriched = await enrich_new_items(
+                items=items,
+                feeds_by_id={amac_feed.id: amac_feed},
+                settings=GlobalSettings(max_ocr_pdfs_per_run=1),
+                client=client,
+                pdf_ocr_fn=_fake_ocr,
+            )
+
+    assert len(ocr_calls) == 1
+    ocr_contents = [item.content for item in enriched]
+    assert any("撤销管理人登记" in c for c in ocr_contents)
+    assert any(SCANNED_PDF_FALLBACK_TEXT in c for c in ocr_contents)
+
+
+async def test_enrich_new_items_fetches_detail_for_short_rss_stub() -> None:
+    rss_feed = FeedConfig(
+        id="pbc_comm",
+        name="央行政策发布",
+        agency="中国人民银行",
+        category="货币与外汇政策",
+        source_type="rsshub",
+        rsshub_route="/gov/pbc/goutongjiaoliu",
+    )
+    stub_item = RawItem(
+        fingerprint="fp-pbc-1",
+        feed_id="pbc_comm",
+        feed_name="央行政策发布",
+        agency="中国人民银行",
+        feed_category="货币与外汇政策",
+        title="央行新规公告",
+        link="https://www.pbc.gov.cn/policy/20261216.html",
+        content="简短摘要",
+        source_type="rsshub",
+    )
+    full_body = "第一条 为规范跨境资金流动管理，制定本办法。" * 200
+    detail_html = f"<html><body><article><p>{full_body}</p></article></body></html>"
+
+    with respx.mock:
+        respx.get("https://www.pbc.gov.cn/policy/20261216.html").mock(
+            return_value=httpx.Response(200, text=detail_html)
+        )
+        async with httpx.AsyncClient() as client:
+            enriched = await enrich_new_items(
+                items=[stub_item],
+                feeds_by_id={rss_feed.id: rss_feed},
+                settings=GlobalSettings(max_content_chars=2500, archive_max_content_chars=30000),
+                client=client,
+            )
+
+    assert len(enriched[0].content) > 3000
+    assert "第一条 为规范跨境资金流动管理" in enriched[0].content
+
