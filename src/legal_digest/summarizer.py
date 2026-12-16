@@ -371,7 +371,6 @@ class GeminiPdfOcr:
     def extract_text(
         self,
         pdf_bytes: bytes,
-        *,
         title: str = "",
         max_chars: int = 30000,
     ) -> str:
