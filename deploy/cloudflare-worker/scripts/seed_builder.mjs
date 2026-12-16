@@ -119,6 +119,7 @@ export function buildLegalReaderData({
   const seedFeeds = [];
   const workerFeeds = [];
   const feedNumericIdByKey = new Map();
+  const feedNumericIdByName = new Map();
 
   // Feed #1: Dedicated Daily Digest stream
   const digestCatId = registerCategory("每日法规日报");
@@ -163,10 +164,11 @@ export function buildLegalReaderData({
     const catName = (feed.category || "综合宏观政策").trim();
     const catId = registerCategory(catName);
     const { htmlUrl, rssUrl } = deriveFeedUrls(feed, rsshubBaseUrl, bridgeBaseUrl);
+    const rawName = String(feed.name || feed.id).trim();
     const displayName =
-      feed.agency && !String(feed.name || "").includes(feed.agency)
-        ? `${feed.agency} · ${feed.name}`
-        : String(feed.name || feed.id);
+      feed.agency && !rawName.includes(feed.agency)
+        ? `${feed.agency} · ${rawName}`
+        : rawName;
 
     seedFeeds.push({
       id: numId,
@@ -203,6 +205,8 @@ export function buildLegalReaderData({
       article_count: 0,
     });
     feedNumericIdByKey.set(String(feed.id), numId);
+    if (rawName) feedNumericIdByName.set(rawName, numId);
+    if (displayName) feedNumericIdByName.set(displayName, numId);
   }
 
   // Merge digests from reader_archive.json + disk digests/*.md
@@ -297,8 +301,15 @@ export function buildLegalReaderData({
   for (const a of rawArticles) {
     if (!a || !a.title || !a.url) continue;
     const id = nextArticleId++;
+    const feedNameKey = String(a.feed_name || "").trim();
+    const agencyKey = String(a.agency || "").trim();
     const numericFeedId =
       feedNumericIdByKey.get(String(a.feed_id)) ??
+      (feedNameKey ? feedNumericIdByName.get(feedNameKey) : undefined) ??
+      (agencyKey
+        ? workerFeeds.find((f) => f.agency === agencyKey && f.category === a.category)?.id ??
+          workerFeeds.find((f) => f.agency === agencyKey)?.id
+        : undefined) ??
       workerFeeds.find((f) => f.category === a.category)?.id ??
       1;
     const publishedAt = a.published_at || nowIso;

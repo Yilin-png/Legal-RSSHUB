@@ -145,6 +145,7 @@ class ReaderArchiveStore:
         Returns ``(added_articles, total_articles)``.
         """
         raw_by_id = {item.item_id: item for item in raw_items if item.item_id}
+        raw_by_link = {item.link: item for item in raw_items if item.link}
         now_iso = now.astimezone(UTC).isoformat()
 
         # Drop bootstrap placeholder records once real digest data is merged.
@@ -155,7 +156,7 @@ class ReaderArchiveStore:
         added = 0
 
         for reg in digest.items:
-            raw = raw_by_id.get(reg.item_id)
+            raw = raw_by_id.get(reg.item_id) or raw_by_link.get(reg.link)
             fingerprint = raw.fingerprint if raw and raw.fingerprint else reg.link
             feed_id = raw.feed_id if raw else f"agency_{reg.agency}"
             published_at = (

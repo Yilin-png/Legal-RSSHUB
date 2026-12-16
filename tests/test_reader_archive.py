@@ -147,3 +147,34 @@ def test_reader_archive_prunes_expired_articles_and_caps_size(tmp_path: Path) ->
     assert added == 1
     assert total == 1
     assert [a.fingerprint for a in store.payload.articles] == ["fp-amac-2"]
+
+
+def test_reader_archive_resolves_raw_item_by_link_when_item_id_unset(tmp_path: Path) -> None:
+    archive_file = tmp_path / "reader_archive.json"
+    now = datetime(2026, 12, 16, 0, 30, tzinfo=UTC)
+    digest, raw_items = _make_digest_and_raw(
+        "2026-12-16",
+        "https://www.zhonglun.com/research/articles/57044.html",
+        "危险作业罪中现实危险的司法边界",
+        "fp-zhonglun-57044",
+    )
+    # Simulate summarizer.py copying items to assign item_id while original raw_items keep item_id=""
+    raw_without_id = [
+        raw_items[0].model_copy(update={"item_id": "", "feed_id": "web_zhonglun_articles"})
+    ]
+
+    store = ReaderArchiveStore.load(archive_file)
+    added, total = store.merge_run(
+        digest=digest,
+        raw_items=raw_without_id,
+        markdown="# 2026-12-16 日报",
+        now=now,
+    )
+
+    assert added == 1
+    assert total == 1
+    article = store.payload.articles[0]
+    assert article.feed_id == "web_zhonglun_articles"
+    assert article.fingerprint == "fp-zhonglun-57044"
+    assert "挪用基金财产" in article.full_text
+

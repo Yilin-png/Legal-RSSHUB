@@ -4,7 +4,7 @@
   "articles": [
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57044.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -27,7 +27,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121614334152205/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -50,7 +50,7 @@
     },
     {
       "fingerprint": "https://www.gov.cn/zhengce/zhengceku/202612/content_7088945.htm",
-      "feed_id": "agency_国务院各部门",
+      "feed_id": "gov_bmwj",
       "feed_name": "国务院部门文件库（含市监总局/央行/财政部等规范性文件）",
       "agency": "国务院各部门",
       "category": "货币与外汇政策",
@@ -73,7 +73,7 @@
     },
     {
       "fingerprint": "https://www.gov.cn/zhengce/content/202612/content_7088989.htm",
-      "feed_id": "agency_国务院",
+      "feed_id": "gov_zuixin",
       "feed_name": "国务院最新政策",
       "agency": "国务院",
       "category": "综合宏观政策",
@@ -97,7 +97,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzjj/art/2026/art_cfa9aae114fc4d74a2e7f9f991ca6c0b.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -121,7 +121,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3231",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -145,7 +145,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57040.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -169,7 +169,7 @@
     },
     {
       "fingerprint": "https://www.fangdalaw.com/content/details32_9571.html",
-      "feed_id": "agency_方达律师事务所",
+      "feed_id": "web_fangda_insights",
       "feed_name": "方达洞见（官网同步）",
       "agency": "方达律师事务所",
       "category": "律所实务解读",
@@ -193,7 +193,7 @@
     },
     {
       "fingerprint": "https://www.gov.cn/zhengce/content/202612/content_7089018.htm",
-      "feed_id": "agency_国务院",
+      "feed_id": "gov_zuixin",
       "feed_name": "国务院最新政策",
       "agency": "国务院",
       "category": "综合宏观政策",
@@ -217,7 +217,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121514500148849/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -241,7 +241,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57041.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -265,7 +265,7 @@
     },
     {
       "fingerprint": "https://www.nfra.gov.cn/cn/view/pages/ItemDetail.html?docId=1282755",
-      "feed_id": "agency_国家金融监督管理总局",
+      "feed_id": "nfra_updates",
       "feed_name": "金融监管总局监管动态",
       "agency": "国家金融监督管理总局",
       "category": "银行与保险监管",
@@ -289,7 +289,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3229",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -313,7 +313,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57036.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -337,7 +337,7 @@
     },
     {
       "fingerprint": "https://www.glo.com.cn/Content/2026/12-15/1401140920.html",
-      "feed_id": "agency_环球律师事务所",
+      "feed_id": "web_glo_research",
       "feed_name": "环球研究（官网同步）",
       "agency": "环球律师事务所",
       "category": "律所实务解读",
@@ -361,7 +361,7 @@
     },
     {
       "fingerprint": "https://www.tongshang.com/Content/2026/12-14/0951479663.html",
-      "feed_id": "agency_通商律师事务所",
+      "feed_id": "web_tongshang_research",
       "feed_name": "通商研究（官网同步）",
       "agency": "通商律师事务所",
       "category": "律所实务解读",
@@ -385,7 +385,7 @@
     },
     {
       "fingerprint": "https://www.nfra.gov.cn/cn/view/pages/ItemDetail.html?docId=1282756",
-      "feed_id": "agency_国家金融监督管理总局",
+      "feed_id": "nfra_updates",
       "feed_name": "金融监管总局监管动态",
       "agency": "国家金融监督管理总局",
       "category": "银行与保险监管",
@@ -409,7 +409,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121415432414320/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -433,7 +433,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57037.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -457,7 +457,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3222",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -481,7 +481,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3228",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -505,7 +505,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_a143004f3b0f4e21a3767e1368fde1f8.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -529,7 +529,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P020261211598211448514.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_orgs",
       "feed_name": "中基协纪律处分决定书（受处分机构）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -552,7 +552,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P020261211597277072049.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_orgs",
       "feed_name": "中基协纪律处分决定书（受处分机构）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -575,7 +575,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P020261211595870622673.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_orgs",
       "feed_name": "中基协纪律处分决定书（受处分机构）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -598,7 +598,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211598760605997.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -621,7 +621,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211598407531975.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -644,7 +644,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211597698926443.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -667,7 +667,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211597508105391.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -691,7 +691,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211596911444422.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -715,7 +715,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211596712033679.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -739,7 +739,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211596528114072.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -763,7 +763,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211596347358740.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -787,7 +787,7 @@
     },
     {
       "fingerprint": "https://www.amac.org.cn/zlgl/jlcf/scfry/202612/P020261211596133650977.pdf",
-      "feed_id": "agency_中国证券投资基金业协会",
+      "feed_id": "amac_disciplinary_persons",
       "feed_name": "中基协纪律处分决定书（受处分人员）",
       "agency": "中国证券投资基金业协会",
       "category": "基金自律与纪律处分",
@@ -811,7 +811,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57034.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -835,7 +835,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121119092744949/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "综合宏观政策",
@@ -859,7 +859,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121114252827807/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -883,7 +883,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121114240587965/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -907,7 +907,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3225",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -931,7 +931,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_a6ba9a64511e4ddcb8fe423caa03c12a.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -955,7 +955,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57024.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -979,7 +979,7 @@
     },
     {
       "fingerprint": "https://www.zhonglun.com/research/articles/57023.html",
-      "feed_id": "agency_中伦律师事务所",
+      "feed_id": "web_zhonglun_articles",
       "feed_name": "中伦专业文章（官网同步）",
       "agency": "中伦律师事务所",
       "category": "律所实务解读",
@@ -1003,7 +1003,7 @@
     },
     {
       "fingerprint": "https://www.junhe.com/legal-updates/3224",
-      "feed_id": "agency_君合律师事务所",
+      "feed_id": "web_junhe_updates",
       "feed_name": "君合法评（官网同步）",
       "agency": "君合律师事务所",
       "category": "律所实务解读",
@@ -1027,7 +1027,7 @@
     },
     {
       "fingerprint": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121015005859742/index.html",
-      "feed_id": "agency_中国人民银行",
+      "feed_id": "pbc_comm",
       "feed_name": "央行沟通交流与政策发布",
       "agency": "中国人民银行",
       "category": "货币与外汇政策",
@@ -1051,7 +1051,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_9689e028f05248feacedbe564cb828c8.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1075,7 +1075,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/gpjzsc/art/2026/art_31a605e9a4d6488a94ab269a56b0c439.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1099,7 +1099,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_63b4312cd01643a5899e8d2f656ad2dc.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1123,7 +1123,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_d0fedd109c2b4203b578a68942452f29.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "综合宏观政策",
@@ -1147,7 +1147,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_25bac44cdbb249bb9006e88f3b022cb2.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "综合宏观政策",
@@ -1171,7 +1171,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_a91340a51a38461eaec1b8fb48291d66.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "综合宏观政策",
@@ -1195,7 +1195,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_d1f14a9d18ec42f0abc671d1034e2c35.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1219,7 +1219,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_cca9cd5968f0479ab82e7980fbe51571.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1243,7 +1243,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_e1e110a177e14cc5b74fda00c814c3d6.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_laws_dept",
       "feed_name": "市监总局法规司法规文件",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1267,7 +1267,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/ftj/art/2026/art_cffe3e9d01cd496e9a4223f2bc88310e.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1291,7 +1291,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_cd63e67d30a44c5fbe103ef04aed3457.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1315,7 +1315,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_bbd5590a259a4e4094d97c0bdd97a770.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1339,7 +1339,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_ce5baba56b8a4e1584b653329c2b2e7f.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",
@@ -1363,7 +1363,7 @@
     },
     {
       "fingerprint": "https://www.samr.gov.cn/fldes/tzgg/xzcf/art/2026/art_1fd2921be1a84d138372e0c5c3d653e2.html",
-      "feed_id": "agency_国家市场监督管理总局",
+      "feed_id": "samr_antitrust",
       "feed_name": "市监总局反垄断执法二司通知公告",
       "agency": "国家市场监督管理总局",
       "category": "市场监管与反垄断",

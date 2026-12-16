@@ -106,6 +106,46 @@ test("seed_builder transforms real config/feeds.yaml and live data/reader_archiv
   assert.ok(generated.opmlXml.includes('<opml version="2.0">'));
   assert.ok(generated.opmlXml.includes("基金自律与纪律处分"));
   assert.ok(generated.opmlXml.includes("律所实务解读"));
+
+  // Regression: law firm articles must map to their own firm feed, not fall back to the first feed (KWM)
+  const feedById = new Map(generated.archiveBundle.feeds.map((f) => [f.id, f]));
+  const zhonglunArticle = generated.archiveBundle.articles.find(
+    (a) => a.agency === "中伦律师事务所",
+  );
+  if (zhonglunArticle) {
+    assert.equal(feedById.get(zhonglunArticle.numeric_feed_id)?.feed_id, "web_zhonglun_articles");
+  }
+  const junheArticle = generated.archiveBundle.articles.find(
+    (a) => a.agency === "君合律师事务所",
+  );
+  if (junheArticle) {
+    assert.equal(feedById.get(junheArticle.numeric_feed_id)?.feed_id, "web_junhe_updates");
+  }
+
+  // Legacy agency_* feed_id fallback must still resolve by feed_name / agency before category
+  const legacyEnv = buildTestEnv({
+    archivePayload: {
+      version: 1,
+      updated_at: "2026-12-16T00:00:00Z",
+      articles: [
+        {
+          fingerprint: "fp-legacy-zhonglun",
+          feed_id: "agency_中伦律师事务所",
+          feed_name: "中伦专业文章（官网同步）",
+          agency: "中伦律师事务所",
+          category: "律所实务解读",
+          title: "中伦测试文章",
+          url: "https://www.zhonglun.com/research/articles/99999.html",
+          published_at: "2026-12-16T00:00:00Z",
+          fetched_at: "2026-12-16T00:00:00Z",
+        },
+      ],
+      digests: [],
+    },
+  });
+  const legacyFeedMap = new Map(legacyEnv.generated.archiveBundle.feeds.map((f) => [f.id, f]));
+  const legacyArt = legacyEnv.generated.archiveBundle.articles[0];
+  assert.equal(legacyFeedMap.get(legacyArt.numeric_feed_id)?.feed_id, "web_zhonglun_articles");
 });
 
 test("Worker serves /api/health, /opml, and SPA fallback", async () => {
