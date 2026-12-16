@@ -351,20 +351,21 @@ class GeminiPdfOcr:
         api_key: str,
         models: list[str],
         *,
-        max_retries: int = 2,
+        max_retries: int = 1,
+        timeout_ms: int = 60_000,
     ) -> None:
         self.models = [m for m in dict.fromkeys(models) if m]
         if not self.models:
             raise ValueError("At least one Gemini model is required for PDF OCR.")
         self.max_retries = max_retries
+        self._exhausted_models: set[str] = set()
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
+                timeout=timeout_ms,
                 retry_options=types.HttpRetryOptions(
-                    attempts=2,
-                    initial_delay=1.5,
-                    max_delay=5.0,
-                )
+                    attempts=1,
+                ),
             ),
         )
 
@@ -381,6 +382,8 @@ class GeminiPdfOcr:
         prompt = f"文档标题：{title}\n\n{PDF_OCR_PROMPT}" if title else PDF_OCR_PROMPT
 
         for model_name in self.models:
+            if model_name in self._exhausted_models:
+                continue
             for attempt in range(1, self.max_retries + 1):
                 try:
                     response = self._client.models.generate_content(
@@ -393,6 +396,7 @@ class GeminiPdfOcr:
                             text = text[:max_chars].rstrip() + "..."
                         return text
                 except Exception as exc:
+                    err_str = str(exc)
                     logger.warning(
                         "Gemini PDF OCR failed on %s for '%s' (attempt %d/%d): %s",
                         model_name,
@@ -401,6 +405,9 @@ class GeminiPdfOcr:
                         self.max_retries,
                         exc,
                     )
+                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                        self._exhausted_models.add(model_name)
+                        break
                     if attempt < self.max_retries:
                         time.sleep(1.5 * attempt)
         return ""

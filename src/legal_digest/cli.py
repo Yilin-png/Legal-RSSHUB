@@ -156,7 +156,8 @@ async def run_pipeline(args: argparse.Namespace) -> int:
 
     pdf_ocr_fn = None
     if settings.enable_scanned_pdf_ocr and runtime.gemini_api_key and settings.max_ocr_pdfs_per_run > 0:
-        ocr_models = [*runtime.gemini_fallback_models, runtime.gemini_model]
+        # Prefer lighter/faster Flash models first for PDF OCR to protect primary model quota.
+        ocr_models = [*reversed(runtime.gemini_fallback_models), runtime.gemini_model]
         pdf_ocr_fn = GeminiPdfOcr(api_key=runtime.gemini_api_key, models=ocr_models).extract_text
 
     async def _enrich_archive_backfill(
