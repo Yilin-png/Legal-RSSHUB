@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 ImportanceLevel = Literal["高", "中", "低"]
 
 RegulationCategory = Literal[
-    "中国证监会",
     "证券与资本市场",
     "银行与保险监管",
     "货币与外汇政策",
@@ -21,7 +20,6 @@ RegulationCategory = Literal[
 ]
 
 CATEGORY_ORDER: list[RegulationCategory] = [
-    "中国证监会",
     "证券与资本市场",
     "银行与保险监管",
     "货币与外汇政策",

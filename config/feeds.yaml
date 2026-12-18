@@ -51,7 +51,7 @@ feeds:
   - id: csrc_orders
     name: 证监会令（部门规章）
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c101953
     priority: high
@@ -61,7 +61,7 @@ feeds:
   - id: csrc_announcements
     name: 证监会公告（规范性文件）
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c101954
     priority: high
@@ -71,7 +71,7 @@ feeds:
   - id: csrc_guidelines
     name: 证监会监管规则适用指引
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c105948
     priority: high
@@ -81,7 +81,7 @@ feeds:
   - id: csrc_consultations
     name: 证监会公开征求意见
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c101796
     priority: high
@@ -91,7 +91,7 @@ feeds:
   - id: csrc_penalties
     name: 证监会行政处罚决定
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c101971
     priority: medium
@@ -101,7 +101,7 @@ feeds:
   - id: csrc_measures
     name: 证监会行政监管措施
     agency: 中国证监会
-    category: 中国证监会
+    category: 证券与资本市场
     source_type: rsshub
     rsshub_route: /gov/csrc/zfxxgk_zdgk/c105955
     priority: medium

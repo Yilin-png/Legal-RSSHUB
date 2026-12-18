@@ -1,3 +1,153 @@
+diff --git a/src/components/feed/feed-list.tsx b/src/components/feed/feed-list.tsx
+index 2058946..1da1bb1 100644
+--- a/src/components/feed/feed-list.tsx
++++ b/src/components/feed/feed-list.tsx
+@@ -82,6 +82,35 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
+   const [feedModalOpen, setFeedModalOpen] = useState(false)
+   const [searchOpen, setSearchOpen] = useState(false)
+   const [commandOpen, setCommandOpen] = useState(false)
++  const [collapsedSubgroups, setCollapsedSubgroups] = useState<Set<string>>(() => {
++    try {
++      const raw = localStorage.getItem('legal_rsshub_collapsed_subgroups_v1')
++      if (raw) {
++        const parsed = JSON.parse(raw)
++        if (Array.isArray(parsed)) {
++          return new Set<string>(parsed.filter((v): v is string => typeof v === 'string'))
++        }
++      }
++    } catch {
++      // Ignore storage errors
++    }
++    return new Set<string>()
++  })
++
++  const toggleSubgroup = useCallback((key: string, e: React.MouseEvent) => {
++    e.stopPropagation()
++    setCollapsedSubgroups(prev => {
++      const next = new Set(prev)
++      if (next.has(key)) next.delete(key)
++      else next.add(key)
++      try {
++        localStorage.setItem('legal_rsshub_collapsed_subgroups_v1', JSON.stringify([...next]))
++      } catch {
++        // Ignore storage errors
++      }
++      return next
++    })
++  }, [])
+ 
+   useGlobalShortcuts({
+     onCommandPalette: () => setCommandOpen(true),
+@@ -248,13 +277,13 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
+     selectFeed(feed.id)
+   }
+ 
+-  function renderFeedItem(feed: FeedWithCounts, indent = false) {
++  function renderFeedItem(feed: FeedWithCounts, indent = false, displayLabel?: string, deepIndent = false) {
+     const isRenaming = renaming?.type === 'feed' && renaming.feed.id === feed.id
+     if (isRenaming && renaming?.type === 'feed') {
+       return (
+         <form
+           key={feed.id}
+-          className={indent ? 'pl-6 px-2 py-1.5' : 'px-2 py-1.5'}
++          className={deepIndent ? 'pl-10 px-2 py-1.5' : indent ? 'pl-6 px-2 py-1.5' : 'px-2 py-1.5'}
+           onSubmit={e => { e.preventDefault(); void handleRenameSubmit() }}
+         >
+           <Input
+@@ -278,7 +307,7 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
+         onDragStart={e => handleDragStart(e, feed, multiSelectedIds)}
+         onDragEnd={handleDragEnd}
+         onClick={e => handleFeedClick(e, feed)}
+-        className={`w-full text-left ${indent ? 'pl-7' : 'pl-2'} pr-2 py-1.5 text-sm flex items-center justify-between outline-none transition-colors hover:bg-hover-sidebar ${
++        className={`w-full text-left ${deepIndent ? 'pl-11' : indent ? 'pl-7' : 'pl-2'} pr-2 py-1.5 text-sm flex items-center justify-between outline-none transition-colors hover:bg-hover-sidebar ${
+           isMultiSelected(feed.id)
+             ? ''
+             : 'rounded-lg'
+@@ -317,7 +346,7 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
+           })()}
+           <span className="truncate">
+             {feed.disabled ? '⚠ ' : null}
+-            {feed.name}
++            {displayLabel ?? feed.name}
+           </span>
+           {!feed.disabled && feed.last_error && feed.article_count === 0 && (
+             <AlertTriangle size={13} className="text-warning shrink-0" />
+@@ -446,7 +475,74 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
+             })()}
+           </button>
+         </CategoryContextMenu>
+-        {!isCollapsed && categoryFeeds.map(feed => renderFeedItem(feed, true))}
++        {!isCollapsed && (() => {
++          // Group feeds by agency prefix ("机构 · 栏目名") when a category mixes multiple agencies
++          const orderedGroups: Array<{ agency: string | null; items: Array<{ feed: FeedWithCounts; shortName: string }> }> = []
++          const byAgency = new Map<string, Array<{ feed: FeedWithCounts; shortName: string }>>()
++          for (const feed of categoryFeeds) {
++            const sepIdx = feed.name.indexOf(' · ')
++            if (sepIdx > 0) {
++              const agency = feed.name.slice(0, sepIdx).trim()
++              const shortName = feed.name.slice(sepIdx + 3).trim() || feed.name
++              let list = byAgency.get(agency)
++              if (!list) {
++                list = []
++                byAgency.set(agency, list)
++                orderedGroups.push({ agency, items: list })
++              }
++              list.push({ feed, shortName })
++            } else {
++              orderedGroups.push({ agency: null, items: [{ feed, shortName: feed.name }] })
++            }
++          }
++
++          const distinctAgencies = byAgency.size
++          const hasCollapsibleSubgroup =
++            distinctAgencies >= 2 && [...byAgency.values()].some(list => list.length >= 2)
++
++          if (!hasCollapsibleSubgroup) {
++            return categoryFeeds.map(feed => renderFeedItem(feed, true))
++          }
++
++          return orderedGroups.map((group) => {
++            if (!group.agency || group.items.length < 2) {
++              return group.items.map(({ feed }) => renderFeedItem(feed, true))
++            }
++            const subKey = `${category.id}:${group.agency}`
++            const isSubCollapsed = collapsedSubgroups.has(subKey)
++            const subUnread = group.items.reduce(
++              (sum, { feed }) => sum + (feed.disabled ? 0 : feed.unread_count),
++              0,
++            )
++            const hasSelectedChild = group.items.some(({ feed }) => feed.id === selectedFeedId)
++            return (
++              <div key={subKey}>
++                <button
++                  onClick={e => toggleSubgroup(subKey, e)}
++                  className={`w-full text-left pl-5 pr-2 py-1 rounded-lg text-sm flex items-center justify-between outline-none transition-colors hover:bg-hover-sidebar ${
++                    hasSelectedChild ? 'font-medium text-accent' : 'text-text'
++                  }`}
++                >
++                  <div className="flex items-center gap-1 min-w-0">
++                    <span className="shrink-0 w-4 h-4 flex items-center justify-center">
++                      <ChevronRight
++                        size={13}
++                        strokeWidth={1.5}
++                        className={`text-muted transition-transform duration-150 ${isSubCollapsed ? '' : 'rotate-90'}`}
++                      />
++                    </span>
++                    <span className="truncate">{group.agency}</span>
++                  </div>
++                  {subUnread > 0 ? <UnreadBadge count={subUnread} /> : null}
++                </button>
++                {!isSubCollapsed &&
++                  group.items.map(({ feed, shortName }) =>
++                    renderFeedItem(feed, true, shortName, true),
++                  )}
++              </div>
++            )
++          })
++        })()}
+       </div>
+     )
+   }
 diff --git a/src/lib/demo/demo-store.ts b/src/lib/demo/demo-store.ts
 index 0c16551..d3e0c30 100644
 --- a/src/lib/demo/demo-store.ts
