@@ -1,14 +1,41 @@
 diff --git a/src/lib/demo/demo-store.ts b/src/lib/demo/demo-store.ts
-index 0c16551..cde3714 100644
+index 0c16551..d3e0c30 100644
 --- a/src/lib/demo/demo-store.ts
 +++ b/src/lib/demo/demo-store.ts
-@@ -42,22 +42,59 @@ function resolveSeedDates() {
+@@ -42,22 +42,86 @@ function resolveSeedDates() {
    }
  }
  
 -// structuredClone ensures reload resets to seed state
 +const CHAT_STORAGE_KEY = 'legal_rsshub_chat_conversations_v1'
++const COLLAPSED_CATS_STORAGE_KEY = 'legal_rsshub_collapsed_categories_v1'
 +const MAX_PERSISTED_CONVERSATIONS = 50
++
++function loadCollapsedCategoryIds(): Set<number> {
++  try {
++    if (typeof localStorage === 'undefined') return new Set<number>()
++    const raw = localStorage.getItem(COLLAPSED_CATS_STORAGE_KEY)
++    if (!raw) return new Set<number>()
++    const parsed = JSON.parse(raw)
++    if (Array.isArray(parsed)) {
++      return new Set<number>(parsed.filter((v): v is number => typeof v === 'number'))
++    }
++  } catch {
++    // Ignore storage errors
++  }
++  return new Set<number>()
++}
++
++function saveCollapsedCategoryIds(ids: Set<number>): void {
++  try {
++    if (typeof localStorage === 'undefined') return
++    localStorage.setItem(COLLAPSED_CATS_STORAGE_KEY, JSON.stringify([...ids]))
++  } catch {
++    // Ignore storage errors
++  }
++}
++
++const collapsedCategoryIds = loadCollapsedCategoryIds()
 +
 +function loadPersistedConversations(fallback: SeedConversation[]): SeedConversation[] {
 +  try {
@@ -68,7 +95,30 @@ index 0c16551..cde3714 100644
    conversations = structuredClone(conversationsByLocale[locale] ?? conversationsByLocale.en) as SeedConversation[]
  }
  
-@@ -457,8 +494,10 @@ export const demoStore = {
+@@ -286,7 +350,7 @@ export const demoStore = {
+           id: f.category_id,
+           name: f.category_name,
+           sort_order: seen.size,
+-          collapsed: 0,
++          collapsed: collapsedCategoryIds.has(f.category_id) ? 1 : 0,
+           created_at: f.created_at,
+         })
+       }
+@@ -431,7 +495,12 @@ export const demoStore = {
+       })
+     }
+     if (patch.collapsed != null) {
+-      // No persistent storage for collapsed; ignored in demo
++      if (Number(patch.collapsed) === 1 || patch.collapsed === true) {
++        collapsedCategoryIds.add(id)
++      } else {
++        collapsedCategoryIds.delete(id)
++      }
++      saveCollapsedCategoryIds(collapsedCategoryIds)
+     }
+     return { success: true }
+   },
+@@ -457,8 +526,10 @@ export const demoStore = {
        const title = a.title.toLowerCase()
        const feed = feedName(a.feed_id).toLowerCase()
        const text = (a.full_text ?? '').toLowerCase()
@@ -80,7 +130,7 @@ index 0c16551..cde3714 100644
      })
  
      if (params.bookmarked) result = result.filter(a => a.bookmarked_at != null)
-@@ -538,17 +577,18 @@ export const demoStore = {
+@@ -538,17 +609,18 @@ export const demoStore = {
      return { messages: conv.messages }
    },
  
@@ -104,7 +154,7 @@ index 0c16551..cde3714 100644
        first_user_message: content,
        first_assistant_preview: null,
        created_at: now,
-@@ -556,6 +596,7 @@ export const demoStore = {
+@@ -556,6 +628,7 @@ export const demoStore = {
        message_count: 1,
        messages: [{ role: 'user', content }],
      })
@@ -112,7 +162,7 @@ index 0c16551..cde3714 100644
    },
  
    /** Parse OPML and return preview with duplicate detection (no DB writes). */
-@@ -709,5 +750,6 @@ export const demoStore = {
+@@ -709,5 +782,6 @@ export const demoStore = {
      if (role === 'assistant' && !conv.first_assistant_preview) {
        conv.first_assistant_preview = content
      }
