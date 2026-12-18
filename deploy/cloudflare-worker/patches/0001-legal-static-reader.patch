@@ -1,22 +1,74 @@
 diff --git a/src/lib/demo/demo-store.ts b/src/lib/demo/demo-store.ts
-index 0c16551..e03106f 100644
+index 0c16551..cde3714 100644
 --- a/src/lib/demo/demo-store.ts
 +++ b/src/lib/demo/demo-store.ts
-@@ -48,10 +48,10 @@ let articles: SeedArticle[] = structuredClone(seedArticles) as SeedArticle[]
+@@ -42,22 +42,59 @@ function resolveSeedDates() {
+   }
+ }
+ 
+-// structuredClone ensures reload resets to seed state
++const CHAT_STORAGE_KEY = 'legal_rsshub_chat_conversations_v1'
++const MAX_PERSISTED_CONVERSATIONS = 50
++
++function loadPersistedConversations(fallback: SeedConversation[]): SeedConversation[] {
++  try {
++    if (typeof localStorage === 'undefined') return structuredClone(fallback)
++    const raw = localStorage.getItem(CHAT_STORAGE_KEY)
++    if (!raw) return structuredClone(fallback)
++    const parsed = JSON.parse(raw)
++    if (Array.isArray(parsed) && parsed.length > 0) {
++      return parsed as SeedConversation[]
++    }
++  } catch {
++    // Ignore storage/parse errors and fall back to seed conversations
++  }
++  return structuredClone(fallback)
++}
++
++function savePersistedConversations(list: SeedConversation[]): void {
++  try {
++    if (typeof localStorage === 'undefined') return
++    const trimmed = [...list]
++      .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
++      .slice(0, MAX_PERSISTED_CONVERSATIONS)
++    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(trimmed))
++  } catch {
++    // Ignore quota or private-mode errors
++  }
++}
++
++// structuredClone ensures reload resets non-chat seed state; chat history persists in localStorage
+ let feeds: SeedFeed[] = structuredClone(seedFeeds) as SeedFeed[]
+ let articles: SeedArticle[] = structuredClone(seedArticles) as SeedArticle[]
  resolveSeedDates()
  let currentConvLocale: DemoLocale = getLocale()
- let conversations: SeedConversation[] = structuredClone(conversationsByLocale[currentConvLocale] ?? conversationsByLocale.en) as SeedConversation[]
+-let conversations: SeedConversation[] = structuredClone(conversationsByLocale[currentConvLocale] ?? conversationsByLocale.en) as SeedConversation[]
 -let nextFeedId = Math.max(...feeds.map(f => f.id)) + 1
 -let nextArticleId = Math.max(...articles.map(a => a.id)) + 1
++let conversations: SeedConversation[] = loadPersistedConversations(
++  (conversationsByLocale[currentConvLocale] ?? conversationsByLocale.en) as SeedConversation[],
++)
 +let nextFeedId = Math.max(0, ...feeds.map(f => f.id)) + 1
 +let nextArticleId = Math.max(0, ...articles.map(a => a.id)) + 1
  const translatedIds = new Set<number>()
 -const summarizedIds = new Set<number>()
 +const summarizedIds = new Set<number>(articles.filter(a => Boolean(a.summary)).map(a => a.id))
  
- /** Re-initialize conversations when locale changes. */
+-/** Re-initialize conversations when locale changes. */
++/** Keep persisted user conversations intact when locale changes. */
  function ensureConversationLocale() {
-@@ -457,8 +457,10 @@ export const demoStore = {
+   const locale = getLocale()
+   if (locale === currentConvLocale) return
+   currentConvLocale = locale
++  try {
++    if (typeof localStorage !== 'undefined' && localStorage.getItem(CHAT_STORAGE_KEY)) return
++  } catch {
++    // Fall through to seed fallback
++  }
+   conversations = structuredClone(conversationsByLocale[locale] ?? conversationsByLocale.en) as SeedConversation[]
+ }
+ 
+@@ -457,8 +494,10 @@ export const demoStore = {
        const title = a.title.toLowerCase()
        const feed = feedName(a.feed_id).toLowerCase()
        const text = (a.full_text ?? '').toLowerCase()
@@ -28,6 +80,45 @@ index 0c16551..e03106f 100644
      })
  
      if (params.bookmarked) result = result.filter(a => a.bookmarked_at != null)
+@@ -538,17 +577,18 @@ export const demoStore = {
+     return { messages: conv.messages }
+   },
+ 
+-  createConversation(id: string, firstMessage: string): void {
++  createConversation(id: string, firstMessage: string, articleId?: number): void {
+     ensureConversationLocale()
+     const now = new Date().toISOString()
+     const content = JSON.stringify([{ type: 'text', text: firstMessage }])
++    const art = articleId != null ? articles.find(a => a.id === articleId) : undefined
+     conversations.push({
+       id,
+       title: firstMessage.slice(0, 50),
+-      article_id: null,
+-      article_title: null,
+-      article_url: null,
+-      article_og_image: null,
++      article_id: art ? art.id : null,
++      article_title: art ? art.title : null,
++      article_url: art ? art.url : null,
++      article_og_image: art ? art.og_image : null,
+       first_user_message: content,
+       first_assistant_preview: null,
+       created_at: now,
+@@ -556,6 +596,7 @@ export const demoStore = {
+       message_count: 1,
+       messages: [{ role: 'user', content }],
+     })
++    savePersistedConversations(conversations)
+   },
+ 
+   /** Parse OPML and return preview with duplicate detection (no DB writes). */
+@@ -709,5 +750,6 @@ export const demoStore = {
+     if (role === 'assistant' && !conv.first_assistant_preview) {
+       conv.first_assistant_preview = content
+     }
++    savePersistedConversations(conversations)
+   },
+ }
 diff --git a/src/lib/demo/i18n.ts b/src/lib/demo/i18n.ts
 index ea15ff0..057a2af 100644
 --- a/src/lib/demo/i18n.ts
@@ -127,10 +218,10 @@ index ea15ff0..057a2af 100644
  
  export function dt(key: DemoMessageKey): string {
 diff --git a/src/lib/demo/mock-api.ts b/src/lib/demo/mock-api.ts
-index 6e2bc99..6a5878f 100644
+index 6e2bc99..3f802ac 100644
 --- a/src/lib/demo/mock-api.ts
 +++ b/src/lib/demo/mock-api.ts
-@@ -367,11 +367,34 @@ export async function demoStreamPostChat(
+@@ -367,22 +367,112 @@ export async function demoStreamPostChat(
    body: unknown,
    onEvent: (event: { type: string; text?: string; conversation_id?: string; usage?: { input_tokens: number; output_tokens: number }; elapsed_ms?: number; model?: string }) => void,
  ): Promise<void> {
@@ -145,6 +236,8 @@ index 6e2bc99..6a5878f 100644
    const resolvedId = conversation_id ?? crypto.randomUUID()
    onEvent({ type: 'conversation_id', conversation_id: resolvedId })
  
+-  // Persist user message to in-memory store
+-  if (message) {
 +  // Capture prior history before appending the current user message
 +  const priorMessages = isNew ? [] : demoStore.getConversationMessages(resolvedId).messages
 +  const history = priorMessages
@@ -163,10 +256,15 @@ index 6e2bc99..6a5878f 100644
 +    .filter((m) => Boolean(m.content))
 +    .slice(-8)
 +
-   // Persist user message to in-memory store
-   if (message) {
++  // Persist user message to localStorage-backed store
++  const userLabel = (message ?? '').trim() || (suggestion_key ? `快捷提问：${suggestion_key}` : '')
++  if (userLabel) {
      if (isNew) {
-@@ -381,8 +404,74 @@ export async function demoStreamPostChat(
+-      demoStore.createConversation(resolvedId, message)
++      demoStore.createConversation(resolvedId, userLabel, article_id)
+     } else {
+-      demoStore.appendMessage(resolvedId, 'user', message)
++      demoStore.appendMessage(resolvedId, 'user', userLabel)
      }
    }
  
@@ -242,7 +340,7 @@ index 6e2bc99..6a5878f 100644
    await streamText(replyText, (chunk) => {
      onEvent({ type: 'text_delta', text: chunk })
    })
-@@ -390,5 +479,5 @@ export async function demoStreamPostChat(
+@@ -390,5 +480,5 @@ export async function demoStreamPostChat(
    // Persist assistant reply to in-memory store
    demoStore.appendMessage(resolvedId, 'assistant', replyText)
  
