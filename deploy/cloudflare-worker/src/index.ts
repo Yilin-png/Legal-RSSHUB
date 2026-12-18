@@ -5,6 +5,7 @@
  * - Handles `/mcp` (stateless Streamable HTTP MCP), `/api/health`, `/api/archive/meta`, and `/opml`.
  */
 
+import { handleEdgeChat, type ChatRequestBody } from "./chat.js";
 import { handleMcpJsonRpc, type JsonRpcRequest, type LegalArchiveBundle } from "./mcp.js";
 
 export interface Env {
@@ -14,6 +15,9 @@ export interface Env {
   MCP_HTTP_PATH?: string;
   MCP_AUTH_TOKEN?: string;
   MCP_ALLOWED_ORIGINS?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_FALLBACK_MODELS?: string;
 }
 
 const ARCHIVE_ASSET_URL = "https://assets.local/_legal-data/archive.json";
@@ -126,6 +130,7 @@ export default {
           mcp_enabled: mcpEnabled,
           mcp_path: mcpPath,
           mcp_auth_required: Boolean(env.MCP_AUTH_TOKEN && env.MCP_AUTH_TOKEN.trim()),
+          chat_enabled: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim()),
           generated_at: archive.generated_at,
           archive_updated_at: archive.archive_updated_at,
           is_bootstrap_only: archive.is_bootstrap_only,
@@ -138,6 +143,34 @@ export default {
         return jsonResponse(
           { status: "error", message: err instanceof Error ? err.message : String(err) },
           500,
+        );
+      }
+    }
+
+    if (pathname === "/api/chat") {
+      const allowedOrigins = parseAllowedOrigins(env.MCP_ALLOWED_ORIGINS);
+      const corsHeaders = buildCorsHeaders(request, allowedOrigins);
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+      if (request.method !== "POST") {
+        return jsonResponse({ error: "Method Not Allowed", code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders);
+      }
+      let chatBody: ChatRequestBody;
+      try {
+        chatBody = (await request.json()) as ChatRequestBody;
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body", code: "INVALID_JSON" }, 400, corsHeaders);
+      }
+      try {
+        const archive = await loadArchive(env);
+        const result = await handleEdgeChat(chatBody, env, archive);
+        return jsonResponse(result.payload, result.status, corsHeaders);
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : String(err), code: "INTERNAL_ERROR" },
+          500,
+          corsHeaders,
         );
       }
     }

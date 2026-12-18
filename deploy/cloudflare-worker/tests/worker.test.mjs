@@ -280,3 +280,54 @@ test("Worker enforces Bearer MCP_AUTH_TOKEN when configured and handles MCP life
   const getMcp = await worker.fetch(new Request("https://reader.example.com/mcp"), env);
   assert.equal(getMcp.status, 405);
 });
+
+test("Worker /api/chat returns 503 without GEMINI_API_KEY and answers with RAG + failover when configured", async () => {
+  resetWorkerCachesForTest();
+  const { env: envNoKey } = buildTestEnv();
+
+  const noKeyRes = await worker.fetch(
+    new Request("https://reader.example.com/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "中基协纪律处分有什么案例？" }),
+    }),
+    envNoKey,
+  );
+  assert.equal(noKeyRes.status, 503);
+  const noKeyJson = await noKeyRes.json();
+  assert.equal(noKeyJson.code, "GEMINI_NOT_CONFIGURED");
+
+  // With GEMINI_API_KEY configured + mocked global fetch (first model 503, second succeeds)
+  const { handleEdgeChat } = await import("../.cache/test-dist/chat.js");
+  const { generated } = buildTestEnv();
+  const calledUrls = [];
+  const fakeFetch = async (url, init) => {
+    calledUrls.push(String(url));
+    if (calledUrls.length === 1) {
+      return new Response("overloaded", { status: 503 });
+    }
+    const reqBody = JSON.parse(String(init?.body || "{}"));
+    const lastUserText = reqBody.contents?.[reqBody.contents.length - 1]?.parts?.[0]?.text || "";
+    assert.ok(lastUserText.includes("纪律处分决定书"), "RAG context should include matched AMAC article");
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "根据归档资料，中基协已发布相关纪律处分决定书。" }] } }],
+        usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 35 },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const chatResult = await handleEdgeChat(
+    { message: "最近中基协纪律处分有什么案例？" },
+    { GEMINI_API_KEY: "test-key", GEMINI_MODEL: "gemini-3.8-flash", GEMINI_FALLBACK_MODELS: "gemini-3.6-flash" },
+    generated.archiveBundle,
+    fakeFetch,
+  );
+  assert.equal(chatResult.status, 200);
+  assert.equal(chatResult.payload.model, "gemini-3.6-flash");
+  assert.ok(chatResult.payload.reply.includes("纪律处分决定书"));
+  assert.ok(chatResult.payload.sources.length >= 1);
+  assert.equal(calledUrls.length, 2);
+});
+

@@ -127,45 +127,130 @@ index ea15ff0..057a2af 100644
  
  export function dt(key: DemoMessageKey): string {
 diff --git a/src/lib/demo/mock-api.ts b/src/lib/demo/mock-api.ts
-index 6e2bc99..a3e69ed 100644
+index 6e2bc99..6a5878f 100644
 --- a/src/lib/demo/mock-api.ts
 +++ b/src/lib/demo/mock-api.ts
-@@ -381,7 +381,25 @@ export async function demoStreamPostChat(
+@@ -367,11 +367,34 @@ export async function demoStreamPostChat(
+   body: unknown,
+   onEvent: (event: { type: string; text?: string; conversation_id?: string; usage?: { input_tokens: number; output_tokens: number }; elapsed_ms?: number; model?: string }) => void,
+ ): Promise<void> {
+-  const { conversation_id, message, suggestion_key } = (body ?? {}) as { conversation_id?: string; message?: string; suggestion_key?: string }
++  const { conversation_id, message, suggestion_key, article_id } = (body ?? {}) as {
++    conversation_id?: string
++    message?: string
++    suggestion_key?: string
++    article_id?: number
++  }
+   const isNew = !conversation_id
+   const resolvedId = conversation_id ?? crypto.randomUUID()
+   onEvent({ type: 'conversation_id', conversation_id: resolvedId })
+ 
++  // Capture prior history before appending the current user message
++  const priorMessages = isNew ? [] : demoStore.getConversationMessages(resolvedId).messages
++  const history = priorMessages
++    .map((m) => {
++      let text = ''
++      try {
++        const blocks = JSON.parse(m.content) as Array<{ type?: string; text?: string }>
++        if (Array.isArray(blocks)) {
++          text = blocks.map((b) => b.text ?? '').join('\n').trim()
++        }
++      } catch {
++        text = String(m.content ?? '').trim()
++      }
++      return { role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const), content: text }
++    })
++    .filter((m) => Boolean(m.content))
++    .slice(-8)
++
+   // Persist user message to in-memory store
+   if (message) {
+     if (isNew) {
+@@ -381,8 +404,74 @@ export async function demoStreamPostChat(
      }
    }
  
 -  const replyText = matchSuggestionReply(suggestion_key) ?? dt('demo.chatReply')
-+  let replyText = matchSuggestionReply(suggestion_key) ?? dt('demo.chatReply')
-+  const trimmed = (message ?? '').trim()
-+  if (trimmed && !suggestion_key) {
-+    const matched = demoStore.searchArticles({ q: trimmed, limit: 6 }).articles
-+    if (matched.length > 0) {
-+      const list = matched
-+        .map((a, idx) => `${idx + 1}. [${a.title}](${a.url}) — *${a.feed_name}*`)
-+        .join('\n')
-+      replyText = `在当前归档中为你检索到 **${matched.length}** 条相关法规/实务文章：\n\n${list}\n\n> 💡 如需大模型深度综合问答，请将 Claude Code / Cursor / Codex 接入本站点远程 MCP 端点：\`${location.origin}/mcp\``
-+    }
-+  } else if (suggestion_key) {
-+    const latest = demoStore.getArticles({ limit: 6 }).articles
-+    if (latest.length > 0) {
-+      const list = latest
-+        .map((a, idx) => `${idx + 1}. [${a.title}](${a.url}) — *${a.feed_name}*`)
-+        .join('\n')
-+      replyText = `${replyText}\n\n${list}\n\n> 💡 远程 MCP 检索端点：\`${location.origin}/mcp\``
-+    }
-+  }
    const start = Date.now()
++  const trimmed = (message ?? '').trim()
++  let replyText = ''
++  let modelName = 'legal-rsshub-edge'
++  let usage = { input_tokens: 0, output_tokens: 0 }
++
++  // Try live Cloudflare Worker Edge Gemini RAG endpoint (`POST /api/chat`) first
++  try {
++    const res = await fetch('/api/chat', {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify({
++        message: trimmed,
++        suggestion_key,
++        article_id,
++        history,
++      }),
++    })
++    if (res.ok) {
++      const data = (await res.json()) as {
++        reply?: string
++        model?: string
++        usage?: { input_tokens?: number; output_tokens?: number }
++      }
++      if (data.reply) {
++        replyText = data.reply
++        modelName = data.model || 'gemini'
++        usage = {
++          input_tokens: data.usage?.input_tokens ?? trimmed.length,
++          output_tokens: data.usage?.output_tokens ?? replyText.length,
++        }
++      }
++    } else if (res.status === 503) {
++      const errData = (await res.json().catch(() => ({}))) as { code?: string }
++      if (errData.code === 'GEMINI_NOT_CONFIGURED') {
++        const matched = trimmed ? demoStore.searchArticles({ q: trimmed, limit: 6 }).articles : demoStore.getArticles({ limit: 6 }).articles
++        const list = matched
++          .map((a, idx) => `${idx + 1}. [${a.title}](${a.url}) — *${a.feed_name}*`)
++          .join('\n')
++        replyText = `${list ? `在当前归档中为你检索到 **${matched.length}** 条相关法规/实务文章：\n\n${list}\n\n` : ''}> 💡 尚未在 Cloudflare Worker 后台配置 \`GEMINI_API_KEY\` Secret（**Settings → Variables and Secrets → Add Secret**），配置后即可在此直接调用 Gemini 对话。`
++      }
++    }
++  } catch {
++    // Fall back to local archive search below
++  }
++
++  if (!replyText) {
++    replyText = matchSuggestionReply(suggestion_key) ?? dt('demo.chatReply')
++    if (trimmed && !suggestion_key) {
++      const matched = demoStore.searchArticles({ q: trimmed, limit: 6 }).articles
++      if (matched.length > 0) {
++        const list = matched
++          .map((a, idx) => `${idx + 1}. [${a.title}](${a.url}) — *${a.feed_name}*`)
++          .join('\n')
++        replyText = `在当前归档中为你检索到 **${matched.length}** 条相关法规/实务文章：\n\n${list}\n\n> 💡 如需大模型深度综合问答，请在 Cloudflare Worker 配置 \`GEMINI_API_KEY\` 或接入 \`${location.origin}/mcp\`。`
++      }
++    } else if (suggestion_key) {
++      const latest = demoStore.getArticles({ limit: 6 }).articles
++      if (latest.length > 0) {
++        const list = latest
++          .map((a, idx) => `${idx + 1}. [${a.title}](${a.url}) — *${a.feed_name}*`)
++          .join('\n')
++        replyText = `${replyText}\n\n${list}`
++      }
++    }
++    usage = { input_tokens: replyText.length, output_tokens: replyText.length }
++  }
++
    await streamText(replyText, (chunk) => {
      onEvent({ type: 'text_delta', text: chunk })
-@@ -390,5 +408,5 @@ export async function demoStreamPostChat(
+   })
+@@ -390,5 +479,5 @@ export async function demoStreamPostChat(
    // Persist assistant reply to in-memory store
    demoStore.appendMessage(resolvedId, 'assistant', replyText)
  
 -  onEvent({ type: 'done', usage: { input_tokens: replyText.length, output_tokens: replyText.length }, elapsed_ms: Date.now() - start, model: 'demo' })
-+  onEvent({ type: 'done', usage: { input_tokens: replyText.length, output_tokens: replyText.length }, elapsed_ms: Date.now() - start, model: 'legal-rsshub-edge' })
++  onEvent({ type: 'done', usage, elapsed_ms: Date.now() - start, model: modelName })
  }
 diff --git a/vite.config.ts b/vite.config.ts
-index 7fe0b7a..34aff98 100644
+index 7fe0b7a..890778e 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
 @@ -59,10 +59,10 @@ export default defineConfig(({ mode }) => {
@@ -188,7 +273,7 @@ index 7fe0b7a..34aff98 100644
          },
          workbox: {
 -          maximumFileSizeToCacheInBytes: mode === 'demo' ? 5 * 1024 * 1024 : 2 * 1024 * 1024,
-+          maximumFileSizeToCacheInBytes: mode === 'demo' ? 8 * 1024 * 1024 : 2 * 1024 * 1024,
++          maximumFileSizeToCacheInBytes: mode === 'demo' ? 16 * 1024 * 1024 : 2 * 1024 * 1024,
            globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
            navigateFallback: 'index.html',
 -          navigateFallbackDenylist: [/^\/api\//],

@@ -45,18 +45,28 @@ flowchart LR
 
 ---
 
-## 第三步：（可选但推荐）为远程 `/mcp` 启用 Bearer 鉴权与自定义域名
+## 第三步：在 Cloudflare 开启网页内置 Gemini 对话（及可选 `/mcp` 鉴权）
 
-### 启用 MCP 访问令牌
+### 开启网页内置 AI 对话（推荐）
 
-默认情况下，公开的法规归档接口允许只读访问 `/mcp`。如果你希望限制只有你自己的 AI 客户端能调用 `/mcp`：
+网页阅读器右上角/侧边栏的 **Chat（对话）** 功能直接调用边缘接口 `POST /api/chat`，基于全量归档法规、中基协 OCR 决定书与红圈律所文章做 RAG 问答，**全程运行在云端，无需本地电脑开机**。只需在 Cloudflare 配置一次 Secret：
 
 1. 在 Cloudflare Dashboard 打开 `legal-rsshub-reader`；
 2. 进入 **Settings → Variables and Secrets**；
 3. 点击 **Add**，添加类型为 **Secret** 的变量：
+   - **Variable name**：`GEMINI_API_KEY`
+   - **Value**：填入你的 Google AI Studio API Key
+   - （可选）可添加 Plaintext 变量 `GEMINI_MODEL`（默认 `gemini-3.8-flash`，自动故障切换至 `gemini-3.6-flash` / `gemini-3.5-flash-lite` / `gemini-4-hydrogen`）
+4. 点击 **Save and Deploy**，刷新网页即可直接在网站内与 Gemini 对话。
+
+### （可选）为远程 `/mcp` 启用 Bearer 鉴权
+
+默认情况下，公开的法规归档接口允许只读访问 `/mcp`。如果你希望限制只有你自己的 AI 客户端能调用 `/mcp`：
+
+1. 在同一页面 **Settings → Variables and Secrets** 点击 **Add**，添加类型为 **Secret** 的变量：
    - **Variable name**：`MCP_AUTH_TOKEN`
    - **Value**：填入随机强密钥（例如本地执行 `openssl rand -hex 32` 生成）
-4. 保存并部署生效。
+2. 保存并部署生效。
 
 ### 绑定自定义域名
 
