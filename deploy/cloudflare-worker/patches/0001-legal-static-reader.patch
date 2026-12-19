@@ -1,7 +1,13 @@
 diff --git a/src/components/feed/feed-list.tsx b/src/components/feed/feed-list.tsx
-index 2058946..1da1bb1 100644
+index 2058946..42e0042 100644
 --- a/src/components/feed/feed-list.tsx
 +++ b/src/components/feed/feed-list.tsx
+@@ -1,4 +1,4 @@
+-import { useState, useMemo, useEffect } from 'react'
++import { useState, useMemo, useEffect, useCallback } from 'react'
+ import { useNavigate, useLocation, useParams } from 'react-router-dom'
+ import useSWR from 'swr'
+ import { fetcher } from '../../lib/fetcher'
 @@ -82,6 +82,35 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
    const [feedModalOpen, setFeedModalOpen] = useState(false)
    const [searchOpen, setSearchOpen] = useState(false)
