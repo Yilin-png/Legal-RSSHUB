@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T05:30:13.174632+00:00",
+  "updated_at": "2026-12-21T06:04:00.700864+00:00",
   "seen": {
     "00c121bf0a363e0366165f17": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
@@ -127,6 +127,11 @@
       "title": "纪律处分决定书（张利英）",
       "feed_id": "amac_disciplinary_persons"
     },
+    "11077083a3e85e243ef416c5": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "“Scheming Trademarks” Governance Enters the Deep Water Zone: How Companies Can Identify Risks, Complete Rectification, a",
+      "feed_id": "web_kwm_insights"
+    },
     "11859eaf3eca7f59b552a48e": {
       "first_seen": "2026-12-19T05:36:49.636123+00:00",
       "title": "国家金融监督管理总局有关司局负责人就《银行保险机构金融消费投诉处理管理办法》答记者问",
@@ -176,6 +181,11 @@
       "first_seen": "2026-12-19T05:36:49.636123+00:00",
       "title": "工业和信息化部等九部门关于印发《国家人形机器人产业标准体系建设指南（2026版）》的通知",
       "feed_id": "gov_bmwj"
+    },
+    "17bca96aca8ee4b299d44e3c": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "房地产融资新思路：海外融资之新加坡REITs ——新加坡REITs上市基本情况问答",
+      "feed_id": "web_kwm_insights"
     },
     "18f53e278a69e4f36e9df19a": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
@@ -522,6 +532,11 @@
       "title": "中国企业跨境调查应对方案的构建与实施",
       "feed_id": "web_zhonglun_articles"
     },
+    "46b3c6df1173e92ca31cafbe": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "专利保护下的技术品牌的商标通用化问题及预防",
+      "feed_id": "web_kwm_insights"
+    },
     "46e05454e5f39d2231b180d5": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
       "title": "IIT的“制度性清算”：从2026年集中曝光的临床事故看CGT企业IIT的合规路径重构 2026.12.10",
@@ -857,6 +872,11 @@
       "title": "纪律处分决定书（许泽安）",
       "feed_id": "amac_disciplinary_persons"
     },
+    "80640cf24867e56492a1c1a2": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "新《商标法》落地：企业需要关注的六项变化",
+      "feed_id": "web_kwm_insights"
+    },
     "809545c38a8d5ad5b3de02c3": {
       "first_seen": "2026-12-13T13:44:50.017039+00:00",
       "title": "香港基金、家族投资控权工具及附带权益税制修订要点",
@@ -927,6 +947,11 @@
       "title": "传承迷思：交棒职业经理人， 如何激励而不失控制权？——从创始人天价薪酬案到德国默克家族的十三代传承",
       "feed_id": "web_zhonglun_articles"
     },
+    "8dabeeb2969dd819eab8d233": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "上市公司退市风险治理方案专题研究（二）——规范类退市",
+      "feed_id": "web_kwm_insights"
+    },
     "8e14c8e248793ba971b3a29c": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
       "title": "关于《关于修改〈中国证券监督管理委员会发行审核委员会办法〉的决定（征求意见稿）》公开征求意见的通知",
@@ -952,6 +977,11 @@
       "title": "关于就修订《北京证券交易所上市公司可持续发展报告编制指南》公开征求意见的通知",
       "feed_id": "bse_consultations"
     },
+    "90ae81285dc5d527c80eec3d": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "金融纠纷中担保责任的实践讨论（六）——破产临界期中的“事后担保”撤销",
+      "feed_id": "web_junhe_updates"
+    },
     "90e9c7eb7adeee4dcbeb9e05": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
       "title": "中国银行保险监督管理委员会行政处罚决定书（银保监罚决字〔2019〕16号）",
@@ -961,6 +991,11 @@
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
       "title": "【第232号令】《关于修改〈证券期货行政执法当事人承诺制度实施规定〉的决定》",
       "feed_id": "csrc_orders"
+    },
+    "937fa7b33896b47e69c305a5": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "网页图片证据在外观设计专利无效案件中的认定和使用",
+      "feed_id": "web_kwm_insights"
     },
     "939c2773af83df75a2a9c307": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
@@ -1147,6 +1182,11 @@
       "title": "监管规则适用指引——法律类第3号",
       "feed_id": "csrc_guidelines"
     },
+    "b0c64efaaef7af2f37f6d139": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "Ascertainment and Use of Webpage Image Evidence in Design Patent Invalidation Cases",
+      "feed_id": "web_kwm_insights"
+    },
     "b0f5fd1853b9c7ddc6ebad0b": {
       "first_seen": "2026-12-12T03:37:24.927859+00:00",
       "title": "市场监管总局发布重庆市江津区两家燃气企业达成并实施垄断协议案行政处罚决定书",
@@ -1262,6 +1302,11 @@
       "title": "关于对国元证券股份有限公司采取责令改正措施的决定",
       "feed_id": "csrc_measures"
     },
+    "c46adc86c2ad6033366319ff": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "一线观察丨出口管制内部合规体系建设（上篇）：从纸面合规到实质合规",
+      "feed_id": "web_kwm_insights"
+    },
     "c476568310602906ab541e7e": {
       "first_seen": "2026-12-12T03:37:24.927859+00:00",
       "title": "纪律处分决定书（朱阳）",
@@ -1306,6 +1351,11 @@
       "first_seen": "2026-12-19T05:36:49.636123+00:00",
       "title": "纪律处分决定书（上海隽赐投资管理有限公司）",
       "feed_id": "amac_disciplinary_orgs"
+    },
+    "c86c8ef848f9ee6b519c47a0": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "中国知识产权仲裁观察",
+      "feed_id": "web_kwm_insights"
     },
     "c872a4bacc230747a754b2ad": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
@@ -1656,6 +1706,11 @@
       "first_seen": "2026-12-20T05:30:13.174632+00:00",
       "title": "中国人民银行公告〔2026〕第32号",
       "feed_id": "pbc_comm"
+    },
+    "f56503f1823bb441a1cf3b3e": {
+      "first_seen": "2026-12-21T06:04:00.700864+00:00",
+      "title": "“心机商标”治理进入深水区：企业如何识别风险、完成整改与合规应对",
+      "feed_id": "web_kwm_insights"
     },
     "f5f269ce9bc6c8a1cedbf0a6": {
       "first_seen": "2026-12-11T16:07:03.268588+00:00",
